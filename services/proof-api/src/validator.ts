@@ -61,6 +61,78 @@ function hasUnsafeArtifactPath(value: string): boolean {
     /(^|[\\/])\.\.([\\/]|$)/.test(value);
 }
 
+type ObjectIdentityKind =
+  | "ARTIFACT"
+  | "EVENT"
+  | "FINDING"
+  | "REPAIR"
+  | "REGRESSION"
+  | "CHECKPOINT"
+  | "RECOVERY_EVENT";
+
+interface ObjectIdentity {
+  id: string;
+  kind: ObjectIdentityKind;
+  path: string;
+}
+
+const duplicateIdentityCodes: Readonly<Record<ObjectIdentityKind, string>> = {
+  ARTIFACT: "DUPLICATE_ARTIFACT_ID",
+  EVENT: "DUPLICATE_EVENT_ID",
+  FINDING: "DUPLICATE_FINDING_ID",
+  REPAIR: "DUPLICATE_REPAIR_ID",
+  REGRESSION: "DUPLICATE_REGRESSION_ID",
+  CHECKPOINT: "DUPLICATE_CHECKPOINT_ID",
+  RECOVERY_EVENT: "DUPLICATE_RECOVERY_EVENT_ID"
+};
+
+function collectObjectIdentities(manifest: RunManifest): ObjectIdentity[] {
+  const identities: ObjectIdentity[] = manifest.events.map((event, index) => ({
+    id: event.eventId,
+    kind: "EVENT",
+    path: `/events/${index}/eventId`
+  }));
+
+  for (const [roundIndex, round] of manifest.rounds.entries()) {
+    identities.push(
+      ...round.artifacts.map((artifact, index) => ({
+        id: artifact.artifactId,
+        kind: "ARTIFACT" as const,
+        path: `/rounds/${roundIndex}/artifacts/${index}/artifactId`
+      })),
+      ...round.findings.map((finding, index) => ({
+        id: finding.findingId,
+        kind: "FINDING" as const,
+        path: `/rounds/${roundIndex}/findings/${index}/findingId`
+      })),
+      ...round.repairs.map((repair, index) => ({
+        id: repair.repairId,
+        kind: "REPAIR" as const,
+        path: `/rounds/${roundIndex}/repairs/${index}/repairId`
+      })),
+      ...round.regressions.map((regression, index) => ({
+        id: regression.regressionId,
+        kind: "REGRESSION" as const,
+        path: `/rounds/${roundIndex}/regressions/${index}/regressionId`
+      }))
+    );
+  }
+
+  identities.push(
+    ...manifest.longRun.checkpoints.map((checkpoint, index) => ({
+      id: checkpoint.checkpointId,
+      kind: "CHECKPOINT" as const,
+      path: `/longRun/checkpoints/${index}/checkpointId`
+    })),
+    ...manifest.longRun.recoveryEvents.map((recovery, index) => ({
+      id: recovery.eventId,
+      kind: "RECOVERY_EVENT" as const,
+      path: `/longRun/recoveryEvents/${index}/eventId`
+    }))
+  );
+  return identities;
+}
+
 export async function validateManifest(
   input: unknown,
   runRoot: string,
@@ -102,14 +174,37 @@ export async function validateManifest(
   }
 
   const artifacts = manifest.rounds.flatMap((round) => round.artifacts);
+  const findings = manifest.rounds.flatMap((round) => round.findings);
+  const repairs = manifest.rounds.flatMap((round) => round.repairs);
+  const regressions = manifest.rounds.flatMap((round) => round.regressions);
+  const identitiesById = new Map<string, ObjectIdentity[]>();
+  for (const identity of collectObjectIdentities(manifest)) {
+    identitiesById.set(identity.id, [...(identitiesById.get(identity.id) ?? []), identity]);
+  }
+  const ambiguousObjectIds = new Set<string>();
+  for (const [id, identities] of identitiesById) {
+    if (identities.length < 2) continue;
+    ambiguousObjectIds.add(id);
+    const kinds = unique(identities.map((identity) => identity.kind));
+    if (kinds.length === 1) {
+      add(
+        duplicateIdentityCodes[kinds[0]!],
+        `duplicate ${kinds[0]!.toLowerCase()} object ID ${id}`,
+        identities[1]!.path
+      );
+    } else {
+      add(
+        "AMBIGUOUS_OBJECT_ID",
+        `object ID ${id} is reused across types: ${kinds.join(", ")}`,
+        identities[1]!.path
+      );
+    }
+  }
   const artifactById = new Map<string, RunArtifact>();
   const artifactsByHash = new Map<string, RunArtifact[]>();
 
   for (const [index, artifact] of artifacts.entries()) {
     const path = `/rounds/artifacts/${index}`;
-    if (artifactById.has(artifact.artifactId)) {
-      add("DUPLICATE_ARTIFACT_ID", `duplicate artifactId ${artifact.artifactId}`, path);
-    }
     artifactById.set(artifact.artifactId, artifact);
     artifactsByHash.set(artifact.sha256, [...(artifactsByHash.get(artifact.sha256) ?? []), artifact]);
 
@@ -159,9 +254,6 @@ export async function validateManifest(
 
   for (const [index, event] of manifest.events.entries()) {
     const path = `/events/${index}`;
-    if (eventById.has(event.eventId)) {
-      add("DUPLICATE_EVENT_ID", `duplicate eventId ${event.eventId}`, `${path}/eventId`);
-    }
     eventById.set(event.eventId, event);
     if (event.runId !== manifest.runId) {
       add("EVENT_RUN_MISMATCH", `event ${event.eventId} belongs to another run`, `${path}/runId`);
@@ -229,9 +321,6 @@ export async function validateManifest(
   const checkpointById = new Map<string, RunManifest["longRun"]["checkpoints"][number]>();
   let previousCheckpointTime = Number.NEGATIVE_INFINITY;
   for (const checkpoint of manifest.longRun.checkpoints) {
-    if (checkpointById.has(checkpoint.checkpointId)) {
-      add("DUPLICATE_CHECKPOINT_ID", `duplicate checkpointId ${checkpoint.checkpointId}`);
-    }
     checkpointById.set(checkpoint.checkpointId, checkpoint);
     if (checkpoint.requirementHash !== manifest.input.requirementHash) {
       add("CHECKPOINT_REQUIREMENT_DRIFT", `checkpoint ${checkpoint.checkpointId} changed the frozen requirement hash`);
@@ -246,24 +335,24 @@ export async function validateManifest(
       add("CHECKPOINT_EVENT_MISMATCH", `checkpoint ${checkpoint.checkpointId} is not anchored to a CHECKPOINT event`);
     }
   }
-  const recoveryIds = new Set<string>();
   let previousRecoveryTime = Number.NEGATIVE_INFINITY;
   for (const recovery of manifest.longRun.recoveryEvents) {
-    if (recoveryIds.has(recovery.eventId)) {
-      add("DUPLICATE_RECOVERY_EVENT_ID", `duplicate recovery eventId ${recovery.eventId}`);
-    }
-    recoveryIds.add(recovery.eventId);
     const recoveryTime = asTime(recovery.createdAt);
     if (!Number.isFinite(recoveryTime) || recoveryTime < previousRecoveryTime ||
         recoveryTime < firstEventTime || recoveryTime > lastEventTime) {
       add("RECOVERY_TIME_INVALID", `recovery ${recovery.eventId} timestamp is invalid or out of order`);
     }
     previousRecoveryTime = recoveryTime;
-    const checkpoint = checkpointById.get(recovery.checkpointId);
-    if (!checkpoint) {
-      add("RECOVERY_CHECKPOINT_MISSING", `recovery ${recovery.eventId} references an unknown checkpoint`);
-    } else if (recoveryTime < asTime(checkpoint.createdAt)) {
-      add("RECOVERY_CAUSAL_ORDER_INVALID", `recovery ${recovery.eventId} occurs before its checkpoint`);
+    const checkpointReferenceAmbiguous = ambiguousObjectIds.has(recovery.checkpointId);
+    if (checkpointReferenceAmbiguous) {
+      add("RECOVERY_CHECKPOINT_AMBIGUOUS", `recovery ${recovery.eventId} references an ambiguous checkpoint ID`);
+    } else {
+      const checkpoint = checkpointById.get(recovery.checkpointId);
+      if (!checkpoint) {
+        add("RECOVERY_CHECKPOINT_MISSING", `recovery ${recovery.eventId} references an unknown checkpoint`);
+      } else if (recoveryTime < asTime(checkpoint.createdAt)) {
+        add("RECOVERY_CAUSAL_ORDER_INVALID", `recovery ${recovery.eventId} occurs before its checkpoint`);
+      }
     }
   }
   let previousMetricTime = Number.NEGATIVE_INFINITY;
@@ -287,18 +376,20 @@ export async function validateManifest(
   }
 
   for (const artifact of artifacts) {
-    const sourceEvent = eventById.get(artifact.sourceEventId);
-    if (!sourceEvent) {
-      add("ARTIFACT_SOURCE_EVENT_MISSING", `artifact ${artifact.artifactId} source event is missing`);
-    } else if (sourceEvent.artifactId !== artifact.artifactId || sourceEvent.artifactHash !== artifact.sha256 ||
-               sourceEvent.createdAt !== artifact.createdAt || sourceEvent.round !== artifact.round) {
-      add("ARTIFACT_EVENT_MISMATCH", `artifact ${artifact.artifactId} does not match its source event`);
+    const sourceReferenceAmbiguous = ambiguousObjectIds.has(artifact.sourceEventId);
+    if (sourceReferenceAmbiguous) {
+      add("ARTIFACT_SOURCE_EVENT_AMBIGUOUS", `artifact ${artifact.artifactId} references an ambiguous source event ID`);
+    } else {
+      const sourceEvent = eventById.get(artifact.sourceEventId);
+      if (!sourceEvent) {
+        add("ARTIFACT_SOURCE_EVENT_MISSING", `artifact ${artifact.artifactId} source event is missing`);
+      } else if (sourceEvent.artifactId !== artifact.artifactId || sourceEvent.artifactHash !== artifact.sha256 ||
+                 sourceEvent.createdAt !== artifact.createdAt || sourceEvent.round !== artifact.round) {
+        add("ARTIFACT_EVENT_MISMATCH", `artifact ${artifact.artifactId} does not match its source event`);
+      }
     }
   }
 
-  const findings = manifest.rounds.flatMap((round) => round.findings);
-  const repairs = manifest.rounds.flatMap((round) => round.repairs);
-  const regressions = manifest.rounds.flatMap((round) => round.regressions);
   const findingById = new Map(findings.map((finding) => [finding.findingId, finding]));
   const repairById = new Map(repairs.map((repair) => [repair.repairId, repair]));
   const evidenceIds = new Set([...artifactById.keys(), ...eventById.keys()]);
@@ -310,21 +401,30 @@ export async function validateManifest(
   for (const repair of repairs) referenceTimes.set(repair.repairId, asTime(repair.createdAt));
   for (const regression of regressions) referenceTimes.set(regression.regressionId, asTime(regression.createdAt));
   for (const checkpoint of manifest.longRun.checkpoints) referenceTimes.set(checkpoint.checkpointId, asTime(checkpoint.createdAt));
+  for (const recovery of manifest.longRun.recoveryEvents) referenceTimes.set(recovery.eventId, asTime(recovery.createdAt));
 
-  for (const event of manifest.events) {
+  for (const [eventIndex, event] of manifest.events.entries()) {
     const eventTime = asTime(event.createdAt);
-    for (const reference of event.references) {
+    for (const [referenceIndex, reference] of event.references.entries()) {
+      const path = `/events/${eventIndex}/references/${referenceIndex}`;
+      if (ambiguousObjectIds.has(reference)) {
+        add("EVENT_REFERENCE_AMBIGUOUS", `event ${event.eventId} references ambiguous object ${reference}`, path);
+        continue;
+      }
       const referenceTime = referenceTimes.get(reference);
       if (referenceTime === undefined) {
-        add("EVENT_REFERENCE_MISSING", `event ${event.eventId} references unknown object ${reference}`);
+        add("EVENT_REFERENCE_MISSING", `event ${event.eventId} references unknown object ${reference}`, path);
       } else if (!Number.isFinite(referenceTime) || referenceTime > eventTime) {
-        add("EVENT_REFERENCE_CAUSAL_ORDER_INVALID", `event ${event.eventId} references future object ${reference}`);
+        add("EVENT_REFERENCE_CAUSAL_ORDER_INVALID", `event ${event.eventId} references future object ${reference}`, path);
       }
     }
   }
 
   for (const finding of findings) {
     const evidence = finding.evidenceRefs.map((ref) => artifactById.get(ref)).filter((value): value is RunArtifact => value !== undefined);
+    if (finding.evidenceRefs.some((ref) => ambiguousObjectIds.has(ref))) {
+      add("FINDING_EVIDENCE_AMBIGUOUS", `finding ${finding.findingId} references ambiguous evidence`);
+    }
     if (finding.evidenceRefs.some((ref) => !evidenceIds.has(ref))) {
       add("FINDING_EVIDENCE_MISSING", `finding ${finding.findingId} references missing evidence`);
     }
@@ -334,6 +434,10 @@ export async function validateManifest(
   }
 
   for (const repair of repairs) {
+    const findingReferenceAmbiguous = repair.findingIds.some((id) => ambiguousObjectIds.has(id));
+    if (findingReferenceAmbiguous) {
+      add("REPAIR_FINDING_AMBIGUOUS", `repair ${repair.repairId} references an ambiguous finding ID`);
+    }
     if (repair.findingIds.some((id) => !findingById.has(id))) {
       add("REPAIR_FINDING_MISSING", `repair ${repair.repairId} references a missing finding`);
     }
@@ -344,15 +448,23 @@ export async function validateManifest(
         repair.newArtifactHashes.some((hash) => !artifactsByHash.has(hash))) {
       add("REPAIR_ARTIFACT_MISSING", `repair ${repair.repairId} references an unknown artifact hash`);
     }
-    const rerender = eventById.get(repair.rerenderEventId);
-    if (!rerender || rerender.state !== "RENDER") {
-      add("REPAIR_RERENDER_MISSING", `repair ${repair.repairId} lacks a RENDER event`);
-    } else if (!repair.newArtifactHashes.includes(rerender.artifactHash)) {
-      add("REPAIR_RERENDER_ARTIFACT_MISMATCH", `repair ${repair.repairId} rerender does not commit a replacement artifact`);
+    const rerenderReferenceAmbiguous = ambiguousObjectIds.has(repair.rerenderEventId);
+    if (rerenderReferenceAmbiguous) {
+      add("REPAIR_RERENDER_AMBIGUOUS", `repair ${repair.repairId} references an ambiguous rerender event ID`);
     }
-    const latestFindingTime = Math.max(...repair.findingIds.map((id) => asTime(findingById.get(id)?.createdAt ?? "")));
-    if (!Number.isFinite(latestFindingTime) || asTime(repair.createdAt) < latestFindingTime) {
-      add("REPAIR_CAUSAL_ORDER_INVALID", `repair ${repair.repairId} occurs before its finding`);
+    const rerender = rerenderReferenceAmbiguous ? undefined : eventById.get(repair.rerenderEventId);
+    if (!rerenderReferenceAmbiguous) {
+      if (!rerender || rerender.state !== "RENDER") {
+        add("REPAIR_RERENDER_MISSING", `repair ${repair.repairId} lacks a RENDER event`);
+      } else if (!repair.newArtifactHashes.includes(rerender.artifactHash)) {
+        add("REPAIR_RERENDER_ARTIFACT_MISMATCH", `repair ${repair.repairId} rerender does not commit a replacement artifact`);
+      }
+    }
+    if (!findingReferenceAmbiguous) {
+      const latestFindingTime = Math.max(...repair.findingIds.map((id) => asTime(findingById.get(id)?.createdAt ?? "")));
+      if (!Number.isFinite(latestFindingTime) || asTime(repair.createdAt) < latestFindingTime) {
+        add("REPAIR_CAUSAL_ORDER_INVALID", `repair ${repair.repairId} occurs before its finding`);
+      }
     }
     if (rerender && asTime(rerender.createdAt) < asTime(repair.createdAt)) {
       add("RERENDER_CAUSAL_ORDER_INVALID", `repair ${repair.repairId} rerender occurs before the repair decision`);
@@ -372,16 +484,24 @@ export async function validateManifest(
   }
 
   for (const regression of regressions) {
-    const repair = repairById.get(regression.repairId);
-    if (!repair) {
+    const repairReferenceAmbiguous = ambiguousObjectIds.has(regression.repairId);
+    if (repairReferenceAmbiguous) {
+      add("REGRESSION_REPAIR_AMBIGUOUS", `regression ${regression.regressionId} references an ambiguous repair ID`);
+    }
+    const repair = repairReferenceAmbiguous ? undefined : repairById.get(regression.repairId);
+    if (!repair && !repairReferenceAmbiguous) {
       add("REGRESSION_REPAIR_MISSING", `regression ${regression.regressionId} references a missing repair`);
       continue;
     }
+    if (!repair) continue;
     if (regression.subjectHashes.some((hash) => !repair.newArtifactHashes.includes(hash))) {
       add("REGRESSION_SUBJECT_MISMATCH", `regression ${regression.regressionId} does not test the repaired artifact`);
     }
     if (regression.evidenceRefs.some((ref) => !evidenceIds.has(ref))) {
       add("REGRESSION_EVIDENCE_MISSING", `regression ${regression.regressionId} references missing evidence`);
+    }
+    if (regression.evidenceRefs.some((ref) => ambiguousObjectIds.has(ref))) {
+      add("REGRESSION_EVIDENCE_AMBIGUOUS", `regression ${regression.regressionId} references ambiguous evidence`);
     }
     const rerender = eventById.get(repair.rerenderEventId);
     if (!rerender || asTime(regression.createdAt) < asTime(rerender.createdAt)) {

@@ -168,6 +168,144 @@ test("event references cannot point to a future causal object", async () => {
   });
 });
 
+test("all ID-bearing causal object types reject same-type duplicates explicitly", async () => {
+  await withFixture(async (root, manifest) => {
+    const cases: Array<{
+      code: string;
+      mutate: (candidate: RunManifest) => void;
+    }> = [
+      {
+        code: "DUPLICATE_ARTIFACT_ID",
+        mutate: (candidate) => {
+          const artifacts = candidate.rounds.flatMap((round) => round.artifacts);
+          artifacts[1]!.artifactId = artifacts[0]!.artifactId;
+        }
+      },
+      {
+        code: "DUPLICATE_EVENT_ID",
+        mutate: (candidate) => {
+          const events = structuredClone(candidate.events);
+          events[1]!.eventId = events[0]!.eventId;
+          commitEvents(candidate, events);
+        }
+      },
+      {
+        code: "DUPLICATE_FINDING_ID",
+        mutate: (candidate) => {
+          const findings = candidate.rounds.flatMap((round) => round.findings);
+          findings[1]!.findingId = findings[0]!.findingId;
+        }
+      },
+      {
+        code: "DUPLICATE_REPAIR_ID",
+        mutate: (candidate) => {
+          const repairs = candidate.rounds.flatMap((round) => round.repairs);
+          repairs[1]!.repairId = repairs[0]!.repairId;
+        }
+      },
+      {
+        code: "DUPLICATE_REGRESSION_ID",
+        mutate: (candidate) => {
+          const regressions = candidate.rounds.flatMap((round) => round.regressions);
+          regressions[1]!.regressionId = regressions[0]!.regressionId;
+        }
+      },
+      {
+        code: "DUPLICATE_CHECKPOINT_ID",
+        mutate: (candidate) => {
+          candidate.longRun.checkpoints[1]!.checkpointId = candidate.longRun.checkpoints[0]!.checkpointId;
+        }
+      },
+      {
+        code: "DUPLICATE_RECOVERY_EVENT_ID",
+        mutate: (candidate) => {
+          candidate.longRun.recoveryEvents.push({
+            ...candidate.longRun.recoveryEvents[0]!,
+            createdAt: "2026-07-25T10:41:00.000Z",
+            outcome: "FAILED"
+          });
+        }
+      }
+    ];
+
+    for (const { code, mutate } of cases) {
+      const candidate = structuredClone(manifest);
+      mutate(candidate);
+      const result = await validateManifest(candidate, root);
+      assert.equal(result.valid, false, `${code} collision must fail closed`);
+      assert.ok(codes(result).has(code), `${code} must be reported explicitly`);
+    }
+  });
+});
+
+test("cross-type causal object IDs are globally ambiguous and rejected", async () => {
+  await withFixture(async (root, manifest) => {
+    const cases: Array<(candidate: RunManifest) => void> = [
+      (candidate) => {
+        const artifact = candidate.rounds.flatMap((round) => round.artifacts)[0]!;
+        candidate.rounds.flatMap((round) => round.findings)[0]!.findingId = artifact.artifactId;
+      },
+      (candidate) => {
+        const event = candidate.events[0]!;
+        candidate.rounds.flatMap((round) => round.repairs)[0]!.repairId = event.eventId;
+      },
+      (candidate) => {
+        const checkpoint = candidate.longRun.checkpoints[0]!;
+        candidate.rounds.flatMap((round) => round.regressions)[0]!.regressionId = checkpoint.checkpointId;
+      },
+      (candidate) => {
+        const artifact = candidate.rounds.flatMap((round) => round.artifacts)[0]!;
+        candidate.longRun.recoveryEvents[0]!.eventId = artifact.artifactId;
+      }
+    ];
+
+    for (const mutate of cases) {
+      const candidate = structuredClone(manifest);
+      mutate(candidate);
+      const result = await validateManifest(candidate, root);
+      assert.equal(result.valid, false);
+      assert.ok(codes(result).has("AMBIGUOUS_OBJECT_ID"));
+    }
+  });
+});
+
+test("a cross-type collision cannot hide a future event reference", async () => {
+  await withFixture(async (root, manifest) => {
+    const regression = manifest.rounds.flatMap((round) => round.regressions)
+      .find((candidate) => candidate.regressionId === "reg_asset")!;
+    regression.regressionId = "repair_button";
+    const events = structuredClone(manifest.events);
+    events.find((event) => event.eventId === "evt_triage_button")!.references = ["repair_button"];
+    commitEvents(manifest, events);
+
+    const result = await validateManifest(manifest, root);
+    assert.equal(result.valid, false);
+    assert.ok(codes(result).has("AMBIGUOUS_OBJECT_ID"));
+    assert.ok(codes(result).has("EVENT_REFERENCE_AMBIGUOUS"));
+    assert.equal(codes(result).has("EVENT_REFERENCE_CAUSAL_ORDER_INVALID"), false);
+  });
+});
+
+test("a duplicate finding cannot replace the future finding used by repair causality", async () => {
+  await withFixture(async (root, manifest) => {
+    const round = manifest.rounds.find((candidate) =>
+      candidate.findings.some((finding) => finding.findingId === "finding_button"))!;
+    const futureFinding = round.findings.find((finding) => finding.findingId === "finding_button")!;
+    futureFinding.createdAt = "2026-07-25T10:30:00.000Z";
+    round.findings.push({
+      ...structuredClone(futureFinding),
+      createdAt: "2026-07-25T10:24:00.000Z"
+    });
+
+    const result = await validateManifest(manifest, root);
+    assert.equal(result.valid, false);
+    assert.ok(codes(result).has("DUPLICATE_FINDING_ID"));
+    assert.ok(codes(result).has("EVENT_REFERENCE_AMBIGUOUS"));
+    assert.ok(codes(result).has("REPAIR_FINDING_AMBIGUOUS"));
+    assert.equal(codes(result).has("REPAIR_CAUSAL_ORDER_INVALID"), false);
+  });
+});
+
 test("a repair rerender must commit one of the declared replacement artifacts", async () => {
   await withFixture(async (root, manifest) => {
     manifest.rounds[0]!.repairs[0]!.rerenderEventId = "evt_final_build";
