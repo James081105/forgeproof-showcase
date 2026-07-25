@@ -309,6 +309,189 @@ test("GET run, result, and metrics expose server facts without publishing fixtur
   });
 });
 
+test("public evidence resolves by slug and forces fixture truth boundaries", async () => {
+  const fixtureManifest = manifest();
+  fixtureManifest.rounds![0] = {
+    ...fixtureManifest.rounds![0],
+    findings: [{
+      findingId: "finding_public",
+      category: "INTERACTION",
+      severity: "MAJOR",
+      evidenceRefs: ["trace_public"],
+      createdAt: "2026-07-25T00:01:00.000Z",
+      internalPrompt: "do not expose"
+    }],
+    repairs: [{
+      repairId: "repair_public",
+      findingIds: ["finding_public"],
+      decision: "PATCH_CODE",
+      oldArtifactHashes: ["c".repeat(64)],
+      newArtifactHashes: ["d".repeat(64)],
+      rerenderEventId: "evt_3",
+      createdAt: "2026-07-25T00:01:30.000Z",
+      privatePath: "C:\\private\\repair.patch"
+    }]
+  };
+  fixtureManifest.longRun = {
+    ...fixtureManifest.longRun,
+    checkpoints: [{
+      checkpointId: "checkpoint_1",
+      createdAt: "2026-07-25T00:01:30.000Z",
+      requirementHash: "e".repeat(64),
+      privateMetadata: "checkpoint-do-not-expose"
+    }],
+    cost: { amount: 1.25, currency: "USD", billingReference: "billing-do-not-expose" },
+    internalOperator: "operator-do-not-expose"
+  };
+  let requestedSlug: string | null = null;
+  const base = await start(dependencies({
+    publicEvidenceSource: {
+      async getBySlug(slug) {
+        requestedSlug = slug;
+        return { slug, runId: "run_fixture_01" };
+      }
+    },
+    runSource: {
+      ...dependencies().runSource,
+      async manifest() { return fixtureManifest; }
+    },
+    proofSource: {
+      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", true); }
+    },
+    projection: {
+      ...dependencies().projection,
+      async getPassport() {
+        throw new Error("public fixture lookup must not request a passport");
+      }
+    }
+  }));
+
+  const response = await fetch(`${base}/api/forgeproof/public/fixture-proof-shell`);
+  assert.equal(response.status, 200);
+  const data = (await json(response)).data;
+  assert.equal(requestedSlug, "fixture-proof-shell");
+  assert.equal(data.slug, "fixture-proof-shell");
+  assert.equal(data.run.runId, "run_fixture_01");
+  assert.equal(data.proof.sourceMode, "OFFLINE_FIXTURE");
+  assert.equal(data.proof.metrics.finalGatePassed, 0);
+  assert.ok(data.proof.claims.every((claim: Record<string, unknown>) => claim.status === "INCOMPLETE"));
+  assert.equal(data.passport, null);
+  const serialized = JSON.stringify(data);
+  assert.doesNotMatch(serialized, /internalPrompt|privatePath|privateMetadata|billingReference|internalOperator|do-not-expose/u);
+
+  const wrongMethod = await fetch(`${base}/api/forgeproof/public/fixture-proof-shell`, { method: "POST" });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get("allow"), "GET");
+});
+
+test("public evidence fails closed for missing, mismatched, or non-fixture records", async () => {
+  let base = await start();
+  let response = await fetch(`${base}/api/forgeproof/public/missing-proof`);
+  assert.equal(response.status, 404);
+  assert.equal((await json(response)).error.code, "PUBLIC_EVIDENCE_NOT_FOUND");
+
+  base = await start(dependencies({
+    publicEvidenceSource: {
+      async getBySlug() { return { slug: "different-proof", runId: "run_fixture_01" }; }
+    }
+  }));
+  response = await fetch(`${base}/api/forgeproof/public/requested-proof`);
+  assert.equal(response.status, 422);
+  assert.equal((await json(response)).error.code, "PUBLIC_EVIDENCE_INVALID");
+
+  base = await start(dependencies({
+    publicEvidenceSource: {
+      async getBySlug(slug) { return { slug, runId: "run_fixture_01" }; }
+    },
+    runSource: {
+      ...dependencies().runSource,
+      async manifest() { return manifest("LIVE"); }
+    },
+    proofSource: {
+      async getProof() { return proof("LIVE", "run_fixture_01", true); }
+    }
+  }));
+  response = await fetch(`${base}/api/forgeproof/public/live-proof`);
+  assert.equal(response.status, 422);
+  assert.equal((await json(response)).error.code, "PUBLIC_EVIDENCE_INVALID");
+});
+
+test("fixture metrics force every public claim pass metric to zero", async () => {
+  const base = await start(dependencies({
+    proofSource: {
+      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", true); }
+    }
+  }));
+  const response = await fetch(`${base}/api/forgeproof/proof/run_fixture_01/metrics`);
+  assert.equal(response.status, 200);
+  const metrics = await json(response);
+  assert.equal(metrics.final_gate_passed, 0);
+  assert.equal(metrics.autonomous_loop_claim_pass, 0);
+  assert.equal(metrics.multimodal_asset_repair_claim_pass, 0);
+  assert.equal(metrics.interaction_code_repair_claim_pass, 0);
+  assert.equal(metrics.long_run_stability_claim_pass, 0);
+});
+
+test("run ids follow the Manifest three-character pattern and reject tilde", async () => {
+  let base = await start(dependencies({
+    runSource: {
+      ...dependencies().runSource,
+      async manifest() { return manifest("OFFLINE_FIXTURE", "abc"); }
+    }
+  }));
+  let response = await fetch(`${base}/api/forgeproof/runs/abc`);
+  assert.equal(response.status, 200);
+
+  response = await fetch(`${base}/api/forgeproof/runs/ab`);
+  assert.equal(response.status, 400);
+  assert.equal((await json(response)).error.code, "INPUT_INVALID");
+
+  response = await fetch(`${base}/api/forgeproof/runs/abc~def`);
+  assert.equal(response.status, 400);
+  assert.equal((await json(response)).error.code, "INPUT_INVALID");
+
+  base = await start(dependencies({
+    runSource: {
+      ...dependencies().runSource,
+      async startRun() {
+        return { runId: "ab", status: "PREFLIGHT", mode: "OFFLINE_FIXTURE", createdAt: "2026-07-25T00:00:00.000Z" };
+      }
+    }
+  }));
+  response = await fetch(`${base}/api/forgeproof/runs`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ requirementText: "Build", styleText: "Calm" })
+  });
+  assert.equal(response.status, 502);
+  assert.equal((await json(response)).error.code, "EVO_INVALID_RESPONSE");
+});
+
+test("result whitelists finding, repair, regression, and long-run fields", async () => {
+  const source = manifest();
+  const round = source.rounds![0]!;
+  const sourceFinding = (round.findings as Array<Record<string, unknown>>)[0]!;
+  const sourceRepair = (round.repairs as Array<Record<string, unknown>>)[0]!;
+  round.findings = [{ ...sourceFinding, internalPrompt: "finding-do-not-expose" }];
+  round.repairs = [{ ...sourceRepair, privateDiff: "repair-do-not-expose" }];
+  round.regressions = [{ regressionId: "reg_1", verdict: "PASS", internalTrace: "regression-do-not-expose" }];
+  source.longRun = {
+    ...source.longRun,
+    privateMetadata: "long-run-do-not-expose",
+    cost: { amount: 1.25, currency: "USD", accountId: "cost-do-not-expose" }
+  };
+  const base = await start(dependencies({
+    runSource: {
+      ...dependencies().runSource,
+      async manifest() { return source; }
+    }
+  }));
+  const response = await fetch(`${base}/api/forgeproof/runs/run_fixture_01/result`);
+  assert.equal(response.status, 200);
+  const serialized = JSON.stringify((await json(response)).data);
+  assert.doesNotMatch(serialized, /finding-do-not-expose|repair-do-not-expose|regression-do-not-expose|long-run-do-not-expose|cost-do-not-expose/u);
+});
+
 test("SSE resumes strictly after Last-Event-ID while preserving source sequence IDs", async () => {
   const base = await start();
   const response = await fetch(`${base}/api/forgeproof/runs/run_fixture_01/events`, {

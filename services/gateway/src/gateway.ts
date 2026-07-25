@@ -21,9 +21,12 @@ import {
 
 const RUN_PATH = /^\/api\/forgeproof\/runs\/([^/]+)(?:\/(events|result|sync|finalize))?$/u;
 const PROOF_METRICS_PATH = /^\/api\/forgeproof\/proof\/([^/]+)\/metrics$/u;
+const PUBLIC_EVIDENCE_PATH = /^\/api\/forgeproof\/public\/([^/]+)$/u;
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024;
 const SOURCE_MODES = ["LIVE", "RECORDED_ACTUAL_RUN", "OFFLINE_FIXTURE"] as const;
 const PROJECTION_STATUSES = ["PENDING", "SENDING", "ACKNOWLEDGED", "RETRYABLE", "DEAD_LETTER"] as const;
+const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
+const PUBLIC_SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
 
 function sendJson(response: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}): void {
   const body = JSON.stringify(value);
@@ -43,17 +46,25 @@ function methodNotAllowed(allowed: readonly string[]): GatewayHttpError {
   });
 }
 
-function decodeRunId(raw: string): string {
-  let runId: string;
+function decodeIdentifier(raw: string, name: string, pattern: RegExp): string {
+  let value: string;
   try {
-    runId = decodeURIComponent(raw);
+    value = decodeURIComponent(raw);
   } catch {
-    throw new GatewayHttpError(400, "INPUT_INVALID", "runId is invalid");
+    throw new GatewayHttpError(400, "INPUT_INVALID", `${name} is invalid`);
   }
-  if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/u.test(runId)) {
-    throw new GatewayHttpError(400, "INPUT_INVALID", "runId is invalid");
+  if (!pattern.test(value)) {
+    throw new GatewayHttpError(400, "INPUT_INVALID", `${name} is invalid`);
   }
-  return runId;
+  return value;
+}
+
+function decodeRunId(raw: string): string {
+  return decodeIdentifier(raw, "runId", RUN_ID_PATTERN);
+}
+
+function decodePublicSlug(raw: string): string {
+  return decodeIdentifier(raw, "slug", PUBLIC_SLUG_PATTERN);
 }
 
 function finiteNonNegative(value: unknown): value is number {
@@ -109,24 +120,96 @@ function proofCanPublish(proof: GatewayProof): boolean {
 }
 
 function publicProof(proof: GatewayProof): Record<string, unknown> {
+  const fixture = proof.sourceMode === "OFFLINE_FIXTURE";
   return {
     runId: proof.runId,
     sourceMode: proof.sourceMode,
     manifestHash: proof.manifestHash,
     valid: proof.valid,
     computedAt: proof.computedAt,
-    metrics: { ...proof.metrics },
+    metrics: {
+      ...proof.metrics,
+      ...(fixture ? { finalGatePassed: 0 } : {})
+    },
     claims: proof.claims.map((claim) => ({
       claimKey: claim.claimKey,
-      status: claim.status,
-      ruleVersion: claim.ruleVersion,
-      evidenceRefs: Array.isArray(claim.evidenceRefs) ? [...claim.evidenceRefs] : []
+      status: fixture ? "INCOMPLETE" : claim.status,
+      ruleVersion: publicString(claim.ruleVersion),
+      evidenceRefs: publicStringArray(claim.evidenceRefs)
     })),
     validationErrors: (proof.validationErrors ?? []).map((error) => ({
-      code: error.code,
-      message: error.message
+      code: publicString(error.code),
+      message: publicString(error.message)
     }))
   };
+}
+
+function publicString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function publicNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function publicStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function publicFinding(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const finding = raw as Record<string, unknown>;
+  return {
+    findingId: publicString(finding.findingId),
+    category: publicString(finding.category),
+    severity: publicString(finding.severity),
+    evidenceRefs: publicStringArray(finding.evidenceRefs),
+    createdAt: publicString(finding.createdAt)
+  };
+}
+
+function publicRepair(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const repair = raw as Record<string, unknown>;
+  return {
+    repairId: publicString(repair.repairId),
+    findingIds: publicStringArray(repair.findingIds),
+    decision: publicString(repair.decision),
+    oldArtifactHashes: publicStringArray(repair.oldArtifactHashes),
+    newArtifactHashes: publicStringArray(repair.newArtifactHashes),
+    rerenderEventId: publicString(repair.rerenderEventId),
+    createdAt: publicString(repair.createdAt)
+  };
+}
+
+function publicRegression(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const regression = raw as Record<string, unknown>;
+  return {
+    regressionId: publicString(regression.regressionId),
+    repairId: publicString(regression.repairId),
+    subjectHashes: publicStringArray(regression.subjectHashes),
+    verdict: publicString(regression.verdict),
+    evidenceRefs: publicStringArray(regression.evidenceRefs),
+    createdAt: publicString(regression.createdAt)
+  };
+}
+
+function publicList(
+  value: unknown,
+  project: (item: unknown) => Record<string, unknown> | null
+): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return [];
+  return value.map(project).filter((item): item is Record<string, unknown> => item !== null);
+}
+
+function publicNumberRecord(value: unknown): Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, number] =>
+      typeof entry[1] === "number" && Number.isFinite(entry[1])
+    )
+  );
 }
 
 function publicArtifacts(round: Record<string, unknown>): Array<Record<string, unknown>> {
@@ -150,12 +233,65 @@ function publicRounds(manifest: GatewayManifest): Array<Record<string, unknown>>
     round: round.round,
     startedAt: round.startedAt,
     endedAt: round.endedAt,
-    metrics: typeof round.metrics === "object" && round.metrics !== null ? { ...round.metrics } : {},
+    metrics: publicNumberRecord(round.metrics),
     artifacts: publicArtifacts(round),
-    findings: Array.isArray(round.findings) ? structuredClone(round.findings) : [],
-    repairs: Array.isArray(round.repairs) ? structuredClone(round.repairs) : [],
-    regressions: Array.isArray(round.regressions) ? structuredClone(round.regressions) : []
+    findings: publicList(round.findings, publicFinding),
+    repairs: publicList(round.repairs, publicRepair),
+    regressions: publicList(round.regressions, publicRegression)
   }));
+}
+
+function publicLongRun(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const longRun = value as Record<string, unknown>;
+  const checkpoints = publicList(longRun.checkpoints, (raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+    const checkpoint = raw as Record<string, unknown>;
+    return {
+      checkpointId: publicString(checkpoint.checkpointId),
+      createdAt: publicString(checkpoint.createdAt),
+      requirementHash: publicString(checkpoint.requirementHash)
+    };
+  });
+  const recoveryEvents = publicList(longRun.recoveryEvents, (raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+    const recovery = raw as Record<string, unknown>;
+    return {
+      eventId: publicString(recovery.eventId),
+      createdAt: publicString(recovery.createdAt),
+      checkpointId: publicString(recovery.checkpointId),
+      outcome: publicString(recovery.outcome)
+    };
+  });
+  const metricSeries = publicList(longRun.metricSeries, (raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+    const metric = raw as Record<string, unknown>;
+    return {
+      timestamp: publicString(metric.timestamp),
+      metric: publicString(metric.metric),
+      value: publicNumber(metric.value)
+    };
+  });
+  const rawCost = typeof longRun.cost === "object" && longRun.cost !== null && !Array.isArray(longRun.cost)
+    ? longRun.cost as Record<string, unknown>
+    : null;
+  const cost = rawCost ? {
+    inputTokens: publicNumber(rawCost.inputTokens),
+    outputTokens: publicNumber(rawCost.outputTokens),
+    imageCalls: publicNumber(rawCost.imageCalls),
+    amount: publicNumber(rawCost.amount),
+    currency: publicString(rawCost.currency)
+  } : null;
+  return {
+    startedAt: publicString(longRun.startedAt),
+    endedAt: publicString(longRun.endedAt),
+    unattendedMinutes: publicNumber(longRun.unattendedMinutes),
+    humanEventsBetweenRounds: publicNumber(longRun.humanEventsBetweenRounds),
+    checkpoints,
+    recoveryEvents,
+    cost,
+    metricSeries
+  };
 }
 
 function runViewFromManifest(manifest: GatewayManifest): Record<string, unknown> {
@@ -170,8 +306,27 @@ function runViewFromManifest(manifest: GatewayManifest): Record<string, unknown>
     mode: manifest.mode,
     round: lastEvent?.round ?? 0,
     timing: manifest.timing ?? null,
-    cost: typeof manifest.longRun?.cost === "object" ? structuredClone(manifest.longRun.cost) : null,
-    findings: structuredClone(findings)
+    cost: publicLongRun(manifest.longRun)?.cost ?? null,
+    findings: publicList(findings, publicFinding)
+  };
+}
+
+function resultView(
+  manifest: GatewayManifest,
+  proof: GatewayProof,
+  passport: PublicPassport | null
+): Record<string, unknown> {
+  const rounds = publicRounds(manifest);
+  const artifacts = rounds.flatMap((round) => round.artifacts as Array<Record<string, unknown>>);
+  const repairs = rounds.flatMap((round) => round.repairs as Array<Record<string, unknown>>);
+  return {
+    run: runViewFromManifest(manifest),
+    finalArtifact: artifacts.at(-1) ?? null,
+    rounds,
+    repairs,
+    longRun: publicLongRun(manifest.longRun),
+    proof: publicProof(proof),
+    passport
   };
 }
 
@@ -238,7 +393,7 @@ export function createGatewayHandler(
     const input = validateCreateRunBody(await readJsonBody(request, maxRequestBytes));
     const handle = await dependencies.runSource.startRun(input);
     if (
-      !/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/u.test(handle.runId) ||
+      !RUN_ID_PATTERN.test(handle.runId) ||
       typeof handle.status !== "string" ||
       handle.status === "" ||
       !SOURCE_MODES.includes(handle.mode) ||
@@ -269,8 +424,8 @@ export function createGatewayHandler(
         mode: raw.mode,
         round: raw.round,
         timing: raw.timing ?? null,
-        cost: raw.cost ?? null,
-        findings: Array.isArray(raw.findings) ? structuredClone(raw.findings) : []
+        cost: publicLongRun({ cost: raw.cost })?.cost ?? null,
+        findings: publicList(raw.findings, publicFinding)
       };
     } else {
       view = runViewFromManifest(await dependencies.runSource.manifest(runId));
@@ -316,22 +471,35 @@ export function createGatewayHandler(
     const manifest = await dependencies.runSource.manifest(runId);
     const proof = await proofFor(runId);
     assertManifestIdentity(manifest, proof, runId);
-    const rounds = publicRounds(manifest);
-    const artifacts = rounds.flatMap((round) => round.artifacts as Array<Record<string, unknown>>);
-    const repairs = rounds.flatMap((round) => round.repairs as unknown[]);
     let passport: PublicPassport | null = null;
     if (proofCanPublish(proof) && dependencies.projection.getPassport) {
       passport = publicPassport(await dependencies.projection.getPassport(runId));
     }
+    sendJson(response, 200, { data: resultView(manifest, proof, passport) });
+  }
+
+  async function handlePublicEvidence(response: ServerResponse, slug: string): Promise<void> {
+    const reference = dependencies.publicEvidenceSource
+      ? await dependencies.publicEvidenceSource.getBySlug(slug)
+      : null;
+    if (!reference) {
+      throw new GatewayHttpError(404, "PUBLIC_EVIDENCE_NOT_FOUND", "Public evidence was not found");
+    }
+    if (reference.slug !== slug || !RUN_ID_PATTERN.test(reference.runId)) {
+      throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed");
+    }
+    const manifest = await dependencies.runSource.manifest(reference.runId);
+    const proof = await proofFor(reference.runId);
+    assertManifestIdentity(manifest, proof, reference.runId);
+    if (manifest.mode !== "OFFLINE_FIXTURE" || proof.sourceMode !== "OFFLINE_FIXTURE") {
+      throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed", {
+        runId: reference.runId
+      });
+    }
     sendJson(response, 200, {
       data: {
-        run: runViewFromManifest(manifest),
-        finalArtifact: artifacts.at(-1) ?? null,
-        rounds,
-        repairs,
-        longRun: manifest.longRun ? structuredClone(manifest.longRun) : null,
-        proof: publicProof(proof),
-        passport
+        slug,
+        ...resultView(manifest, proof, null)
       }
     });
   }
@@ -339,6 +507,7 @@ export function createGatewayHandler(
   async function handleMetrics(response: ServerResponse, runId: string): Promise<void> {
     const proof = await proofFor(runId);
     const claimPass = (key: string): 0 | 1 =>
+      proof.sourceMode !== "OFFLINE_FIXTURE" &&
       proof.claims.find((claim) => claim.claimKey === key)?.status === "PASS" ? 1 : 0;
     sendJson(response, 200, {
       run_id: runId,
@@ -478,6 +647,14 @@ export function createGatewayHandler(
         runId = decodeRunId(proofMatch[1]!);
         if (request.method !== "GET") throw methodNotAllowed(["GET"]);
         await handleMetrics(response, runId);
+        return;
+      }
+
+      const publicEvidenceMatch = PUBLIC_EVIDENCE_PATH.exec(pathname);
+      if (publicEvidenceMatch) {
+        const slug = decodePublicSlug(publicEvidenceMatch[1]!);
+        if (request.method !== "GET") throw methodNotAllowed(["GET"]);
+        await handlePublicEvidence(response, slug);
         return;
       }
 

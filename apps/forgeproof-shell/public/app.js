@@ -2,6 +2,8 @@ const MODE = "OFFLINE_FIXTURE";
 const FIXED_RUN_ID = "run_fixture_01";
 const DEFAULT_SLUG = "fixture-proof-shell";
 const REQUEST_TIMEOUT_MS = 5000;
+const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
+const PUBLIC_SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
 const STATES = [
   "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
   "TRIAGE", "REPAIR", "REGRESSION", "CHECKPOINT", "ACCEPT", "ESCALATE",
@@ -53,11 +55,26 @@ function safeRunId(value, fallback = null) {
   } catch {
     return fallback;
   }
-  return /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/u.test(normalized) ? normalized : fallback;
+  return RUN_ID_PATTERN.test(normalized) ? normalized : fallback;
+}
+
+function safePublicSlug(value, fallback = null) {
+  if (typeof value !== "string") return fallback;
+  let normalized;
+  try {
+    normalized = decodeURIComponent(value).trim();
+  } catch {
+    return fallback;
+  }
+  return PUBLIC_SLUG_PATTERN.test(normalized) ? normalized : fallback;
 }
 
 function encodeRunId(runId) {
   return encodeURIComponent(runId);
+}
+
+function encodePublicSlug(slug) {
+  return encodeURIComponent(slug);
 }
 
 function codePointLength(value) {
@@ -94,6 +111,8 @@ function friendlyError(scope, error) {
     EVO_UNAVAILABLE: "运行源当前不可用，本次没有创建 Run。",
     RUN_NOT_FOUND: "服务端没有找到这个 Run。",
     PROOF_NOT_FOUND: "服务端尚未形成该 Run 的 Proof。",
+    PUBLIC_EVIDENCE_NOT_FOUND: "服务端没有找到该公开证据。",
+    PUBLIC_EVIDENCE_INVALID: "公开证据未通过服务端校验。",
     MANIFEST_INVALID: "Manifest 或 Proof 未通过服务端校验，页面已停止展示结论。",
     DEMO_RESET_DISABLED: "当前环境没有启用 Demo reset。",
     DEMO_RESET_FAILED: "Demo reset 健康检查失败，本地状态未清理。",
@@ -165,10 +184,10 @@ function normalizeOfflineRun(data, expectedRunId = null) {
   };
 }
 
-function normalizeOfflineResult(data, expectedRunId) {
+function normalizeOfflineResult(data, expectedRunId = null) {
   if (!isRecord(data)) throw new ApiRequestError("RESPONSE_INVALID");
   const run = normalizeOfflineRun(data.run, expectedRunId);
-  if (!isRecord(data.proof) || data.proof.sourceMode !== MODE || data.proof.runId !== expectedRunId) {
+  if (!isRecord(data.proof) || data.proof.sourceMode !== MODE || data.proof.runId !== run.runId) {
     const mismatch = isRecord(data.proof) && data.proof.sourceMode && data.proof.sourceMode !== MODE;
     throw new ApiRequestError(mismatch ? "MODE_MISMATCH" : "RESPONSE_INVALID");
   }
@@ -203,7 +222,7 @@ function normalizeOfflineResult(data, expectedRunId) {
     repairs: Array.isArray(data.repairs) ? data.repairs.filter(isRecord) : [],
     longRun: isRecord(data.longRun) ? data.longRun : null,
     proof: {
-      runId: expectedRunId,
+      runId: run.runId,
       sourceMode: MODE,
       manifestHash: /^[a-f0-9]{64}$/u.test(data.proof.manifestHash) ? data.proof.manifestHash : "未返回",
       valid: data.proof.valid === true,
@@ -213,6 +232,13 @@ function normalizeOfflineResult(data, expectedRunId) {
     },
     passport: null,
   };
+}
+
+function normalizeOfflinePublicResult(data, expectedSlug) {
+  if (!isRecord(data) || data.slug !== expectedSlug) {
+    throw new ApiRequestError("RESPONSE_INVALID");
+  }
+  return normalizeOfflineResult(data);
 }
 
 function routeFor(pathname) {
@@ -230,7 +256,10 @@ function routeFor(pathname) {
     return runId ? { name: "run", runId } : { name: "not-found" };
   }
   const publicMatch = path.match(/^\/p\/([^/]+)$/u);
-  if (publicMatch) return { name: "public", slug: safeRunId(publicMatch[1], DEFAULT_SLUG) };
+  if (publicMatch) {
+    const slug = safePublicSlug(publicMatch[1]);
+    return slug ? { name: "public", slug } : { name: "not-found" };
+  }
   return { name: "not-found" };
 }
 
@@ -556,7 +585,8 @@ function resultSections(result, readOnly = false) {
 }
 
 function paintResult(runId, state, readOnly = false, slug = DEFAULT_SLUG) {
-  const sourceState = state.phase === "loaded" ? `Gateway Result · ${MODE}` : state.phase === "error" ? "Gateway Result 读取失败" : "Gateway Result 读取中";
+  const sourceLabel = readOnly ? "Gateway Public Evidence" : "Gateway Result";
+  const sourceState = state.phase === "loaded" ? `${sourceLabel} · ${MODE}` : state.phase === "error" ? `${sourceLabel} 读取失败` : `${sourceLabel} 读取中`;
   const context = readOnly ? `Public proof · ${slug}` : `Result · ${runId}`;
   app.innerHTML = shell(`<main class="page">
     <div class="page-heading">
@@ -569,18 +599,33 @@ function paintResult(runId, state, readOnly = false, slug = DEFAULT_SLUG) {
     ${state.phase === "loaded" ? `<div class="section-stack">${resultSections(state.data, readOnly)}</div>` :
       `<section class="empty-panel loading-panel"><div><p class="eyebrow">Result API</p><h3>${state.phase === "error" ? "结果不可用" : "正在读取服务端结果"}</h3><p class="empty-copy">客户端不会生成替代 Manifest、Metrics 或 Claims。</p></div></section>`}
   </main>`, context);
-  document.querySelector("#retry-result")?.addEventListener("click", () => beginResultLoad(runId, readOnly, slug));
+  document.querySelector("#retry-result")?.addEventListener("click", () => {
+    if (readOnly) beginPublicResultLoad(slug);
+    else beginResultLoad(runId);
+  });
 }
 
-async function beginResultLoad(runId, readOnly = false, slug = DEFAULT_SLUG) {
+async function beginResultLoad(runId) {
   const generation = ++renderGeneration;
-  paintResult(runId, { phase: "loading" }, readOnly, slug);
+  paintResult(runId, { phase: "loading" });
   try {
     const data = await apiJson(`/api/forgeproof/runs/${encodeRunId(runId)}/result`);
     const result = normalizeOfflineResult(data, runId);
-    if (generation === renderGeneration) paintResult(runId, { phase: "loaded", data: result }, readOnly, slug);
+    if (generation === renderGeneration) paintResult(runId, { phase: "loaded", data: result });
   } catch (error) {
-    if (generation === renderGeneration) paintResult(runId, { phase: "error", error }, readOnly, slug);
+    if (generation === renderGeneration) paintResult(runId, { phase: "error", error });
+  }
+}
+
+async function beginPublicResultLoad(slug) {
+  const generation = ++renderGeneration;
+  paintResult(null, { phase: "loading" }, true, slug);
+  try {
+    const data = await apiJson(`/api/forgeproof/public/${encodePublicSlug(slug)}`);
+    const result = normalizeOfflinePublicResult(data, slug);
+    if (generation === renderGeneration) paintResult(result.run.runId, { phase: "loaded", data: result }, true, slug);
+  } catch (error) {
+    if (generation === renderGeneration) paintResult(null, { phase: "error", error }, true, slug);
   }
 }
 
@@ -655,7 +700,7 @@ function render() {
   if (route.name === "home") renderHome();
   else if (route.name === "run") beginRunLoad(route.runId);
   else if (route.name === "result") beginResultLoad(route.runId);
-  else if (route.name === "public") beginResultLoad(getActiveRunId(), true, route.slug);
+  else if (route.name === "public") beginPublicResultLoad(route.slug);
   else if (route.name === "demo") renderDemo();
   else renderNotFound();
   window.scrollTo({ top: 0, behavior: "auto" });

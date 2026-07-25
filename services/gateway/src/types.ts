@@ -80,6 +80,15 @@ export interface GatewayProofSource {
   getProof(runId: string): Promise<GatewayProof | null>;
 }
 
+export interface GatewayPublicEvidenceReference {
+  slug: string;
+  runId: string;
+}
+
+export interface GatewayPublicEvidenceSource {
+  getBySlug(slug: string): Promise<GatewayPublicEvidenceReference | null>;
+}
+
 export type ProjectionStatus =
   | "PENDING"
   | "SENDING"
@@ -139,6 +148,7 @@ export interface GatewayLogger {
 export interface GatewayDependencies {
   runSource: GatewayRunSource;
   proofSource: GatewayProofSource;
+  publicEvidenceSource?: GatewayPublicEvidenceSource;
   projection: GatewayProjectionService;
   authorizer?: GatewayAuthorizer;
   demoReset?: GatewayDemoReset;
