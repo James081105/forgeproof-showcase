@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { collectRuntimeFailures, expectHealthyLayout, expectNoRuntimeFailures } from "./layout.ts";
@@ -6,11 +6,17 @@ import { collectRuntimeFailures, expectHealthyLayout, expectNoRuntimeFailures } 
 const MODE = "OFFLINE_FIXTURE";
 const publicSlug = "fixture-proof-shell";
 const evidenceRoot = join(import.meta.dirname, "evidence", "non-competition");
+const updateEvidence = process.env.FORGEPROOF_E2E_UPDATE_EVIDENCE === "1";
 
 async function saveEvidence(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  const projectDirectory = join(evidenceRoot, testInfo.project.name);
-  await mkdir(projectDirectory, { recursive: true });
-  await page.screenshot({ path: join(projectDirectory, `${name}.png`), fullPage: true });
+  const screenshot = await page.screenshot({ fullPage: true });
+  expect(screenshot.byteLength, `${name} screenshot must not be blank`).toBeGreaterThan(1_024);
+  await testInfo.attach(name, { body: screenshot, contentType: "image/png" });
+  if (updateEvidence) {
+    const projectDirectory = join(evidenceRoot, testInfo.project.name);
+    await mkdir(projectDirectory, { recursive: true });
+    await writeFile(join(projectDirectory, `${name}.png`), screenshot);
+  }
 }
 
 test("single server-created run reaches Run, Result, public projection, and reset", async ({ page, request }, testInfo) => {
@@ -39,7 +45,8 @@ test("single server-created run reaches Run, Result, public projection, and rese
     data: { runId: string; mode: string; resultUrl: string };
   };
   const runId = createEnvelope.data.runId;
-  expect(runId).toMatch(/^run_fixture_e2e_\d{4}$/u);
+  expect(runId).toMatch(/^run_fixture_[a-f0-9]{32}$/u);
+  expect(runId).not.toBe("run_fixture_01");
   expect(createEnvelope.data.mode).toBe(MODE);
   expect(createEnvelope.data.resultUrl).toBe(`/runs/${runId}/result`);
 
@@ -79,6 +86,10 @@ test("single server-created run reaches Run, Result, public projection, and rese
   await expect(page.locator(".readonly-bar")).toContainText(publicSlug);
   await expect(page.locator(".detail-grid")).toContainText(runId);
   await expect(page.locator(".page-actions")).toHaveCount(0);
+  const publicResponse = await request.get(`/api/forgeproof/public/${publicSlug}`);
+  expect(publicResponse.status()).toBe(200);
+  const publicEnvelope = await publicResponse.json() as { data: { slug: string; run: { runId: string } } };
+  expect(publicEnvelope.data).toMatchObject({ slug: publicSlug, run: { runId } });
   await expectHealthyLayout(page);
   await saveEvidence(page, testInfo, "04-public");
 
@@ -88,6 +99,7 @@ test("single server-created run reaches Run, Result, public projection, and rese
   await expectHealthyLayout(page);
   await saveEvidence(page, testInfo, "05-demo");
 
+  const resetIds = new Set<string>();
   for (let reset = 0; reset < 3; reset += 1) {
     if (reset > 0) await page.goto("/demo", { waitUntil: "networkidle" });
     const resetResponsePromise = page.waitForResponse((response) =>
@@ -96,12 +108,25 @@ test("single server-created run reaches Run, Result, public projection, and rese
     await page.locator("#demo-reset").click();
     const resetResponse = await resetResponsePromise;
     expect(resetResponse.status()).toBe(200);
-    const resetEnvelope = await resetResponse.json() as { data: { healthy: boolean; resetId: string } };
+    const resetEnvelope = await resetResponse.json() as {
+      data: { healthy: boolean; resetId: string; checks: Record<string, boolean> };
+    };
     expect(resetEnvelope.data.healthy).toBe(true);
-    expect(resetEnvelope.data.resetId).toMatch(/^e2e-reset-\d{3}$/u);
+    expect(resetEnvelope.data.resetId).toMatch(/^reset_\d{13}_[a-f0-9]{32}$/u);
+    expect(resetIds.has(resetEnvelope.data.resetId)).toBe(false);
+    resetIds.add(resetEnvelope.data.resetId);
+    expect(resetEnvelope.data.checks).toMatchObject({
+      runsCleared: true,
+      proofsCleared: true,
+      outboxCleared: true,
+      sourceOfflineFixture: true
+    });
     await expect(page).toHaveURL(/\/$/u);
+    expect((await request.get(`/api/forgeproof/runs/${runId}`)).status()).toBe(404);
+    expect((await request.get(`/api/forgeproof/public/${publicSlug}`)).status()).toBe(404);
   }
 
+  expect(resetIds.size).toBe(3);
   expect(await page.evaluate(() => sessionStorage.getItem("forgeproof.runId"))).toBeNull();
   const staleRunResponse = await request.get(`/api/forgeproof/runs/${runId}`);
   expect(staleRunResponse.status()).toBe(404);

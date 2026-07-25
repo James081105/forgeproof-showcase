@@ -1,9 +1,13 @@
 # E2E server runner
 
-`node scripts/e2e/run-server.mjs` starts the Phase A composition server by default. It wires the
-committed `OFFLINE_FIXTURE` source, proof compiler, Gateway, reset dependency, and static Shell;
-it does not represent a live EvoForge run or competition evidence.
+`node scripts/e2e/run-server.mjs` starts the production `createForgeProofRuntime` composition
+root. It uses the committed `OFFLINE_FIXTURE`, a temporary state directory, and a loopback port.
+It does not represent a live EvoForge run or competition evidence.
 
-When the root runtime is integrated, set `FORGEPROOF_E2E_SERVER_COMMAND` to its start command.
-The Playwright configuration waits for `FORGEPROOF_E2E_BASE_URL` before running. To point tests
-at an already running server, set `FORGEPROOF_E2E_SKIP_WEBSERVER=1` and the same base URL.
+Run `npm run test:e2e` for the standard desktop and mobile suite. The CI wrapper passes one
+`FORGEPROOF_E2E_BASE_URL` to the root Playwright config and Runtime server. To target an existing
+loopback server, set `FORGEPROOF_E2E_SKIP_WEBSERVER=1` together with
+`FORGEPROOF_E2E_BASE_URL=http://127.0.0.1:PORT`.
+
+The suite captures nonblank screenshots for each journey step. Tracked non-competition UI
+references are updated only when `FORGEPROOF_E2E_UPDATE_EVIDENCE=1` is set.

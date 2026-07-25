@@ -82,10 +82,17 @@ export async function expectHealthyLayout(page: Page): Promise<void> {
     const unloadedImages = Array.from(document.images)
       .filter((item) => visible(item) && (!item.complete || item.naturalWidth === 0))
       .map((item) => item.currentSrc || item.src);
+    const viewportWidth = document.documentElement.clientWidth;
+    const overflowingElements = Array.from(document.querySelectorAll("body *"))
+      .filter(visible)
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.left < -1 || box.right > viewportWidth + 1)
+      .map(({ element, box }) => `${label(element)} [${box.left.toFixed(1)}, ${box.right.toFixed(1)}]`);
 
     return {
       bodyTextLength: document.body.innerText.trim().length,
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      overflowingElements,
       overlaps,
       unloadedImages
     };
@@ -93,6 +100,7 @@ export async function expectHealthyLayout(page: Page): Promise<void> {
 
   expect(diagnostics.bodyTextLength).toBeGreaterThan(80);
   expect(diagnostics.horizontalOverflow, `horizontal overflow: ${diagnostics.horizontalOverflow}px`).toBeLessThanOrEqual(1);
+  expect(diagnostics.overflowingElements, diagnostics.overflowingElements.join("\n")).toEqual([]);
   expect(diagnostics.overlaps, diagnostics.overlaps.join("\n")).toEqual([]);
   expect(diagnostics.unloadedImages, diagnostics.unloadedImages.join("\n")).toEqual([]);
 

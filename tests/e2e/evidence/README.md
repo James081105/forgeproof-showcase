@@ -4,5 +4,6 @@ The PNG files in `non-competition/` are Playwright UI regression evidence for th
 `OFFLINE_FIXTURE` composition only. They are not live EvoForge output, recorded actual-run
 evidence, user feedback, or competition evidence.
 
-The suite overwrites the same named files for desktop and mobile runs so screenshots stay tied
-to the current code under test. Functional assertions remain the source of the pass/fail result.
+Standard CI writes successful-run screenshots only as ignored Playwright attachments. It never
+overwrites these tracked files. Set `FORGEPROOF_E2E_UPDATE_EVIDENCE=1` explicitly to refresh the
+same named desktop and mobile references. Functional assertions remain the pass/fail source.
