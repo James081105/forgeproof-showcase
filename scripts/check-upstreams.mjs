@@ -107,6 +107,11 @@ export async function verifyCheckout(repoPath, expected) {
   if (head !== expected.requiredRevision) {
     throw new Error(`${expected.label} HEAD does not match SOURCE_LOCK`);
   }
+
+  const trackedChanges = await git(resolved, ["status", "--porcelain", "--untracked-files=no"]);
+  if (trackedChanges !== "") {
+    throw new Error(`${expected.label} checkout has tracked changes`);
+  }
 }
 
 async function loadLock(root, sourceLockPath) {

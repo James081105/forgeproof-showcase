@@ -8,11 +8,21 @@
     "test": "npm run test:spec && npm run test:unit",
     "test:spec": "node scripts/validate-spec.mjs",
     "test:unit": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node scripts/ci/run-e2e.mjs",
     "typecheck": "tsc --noEmit",
+    "build": "node scripts/ci/build.mjs",
+    "audit:ci": "npm audit --audit-level=high",
+    "scan:secrets": "node scripts/secret-scan.mjs .",
+    "source:lock": "node scripts/check-upstreams.mjs --metadata-only",
+    "source:verify": "node scripts/check-upstreams.mjs",
+    "e2e:deps": "node scripts/ci/check-e2e-dependencies.mjs",
+    "ci:gate": "node scripts/ci/run-gate.mjs",
+    "ci:clean-tree": "node scripts/ci/check-clean-tree.mjs",
+    "ci:clean-clone": "node scripts/ci/clean-clone.mjs",
     "validate": "npm run typecheck && npm test",
-    "verify": "npm run validate",
+    "verify": "npm run ci:gate",
     "forgeproof:install": "node scripts/forgeproof-install.mjs",
-    "forgeproof:verify": "npm run typecheck && npm test && npm audit --audit-level=high && node scripts/secret-scan.mjs",
+    "forgeproof:verify": "npm run verify",
     "forgeproof:reset": "node --import tsx services/runtime/src/cli.ts reset",
     "forgeproof:dev": "node --import tsx services/runtime/src/cli.ts dev",
     "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo"
@@ -21,6 +31,7 @@
     "node": ">=24"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.0",
     "@types/node": "^24.13.3",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"

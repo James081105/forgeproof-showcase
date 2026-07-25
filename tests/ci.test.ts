@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+// @ts-expect-error The dependency-free CI helper intentionally ships without declarations.
+import { buildShell } from "../scripts/ci/build.mjs";
+// @ts-expect-error The dependency-free CI helper intentionally ships without declarations.
+import { inspectE2EDependencies } from "../scripts/ci/check-e2e-dependencies.mjs";
+// @ts-expect-error The dependency-free CI helper intentionally ships without declarations.
+import { stages } from "../scripts/ci/run-gate.mjs";
+
+const projectRoot = path.resolve(import.meta.dirname, "..");
+
+test("gate includes every required stage in fail-fast order", () => {
+  assert.deepEqual(stages.map((stage: { name: string }) => stage.name), [
+    "typecheck",
+    "tests",
+    "dependency-audit",
+    "secret-scan",
+    "source-lock-metadata",
+    "build",
+    "e2e-dependencies",
+    "e2e"
+  ]);
+});
+
+test("static build is deterministic and contains no timestamps", async (context) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "forgeproof-build-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const publicRoot = path.join(root, "apps", "forgeproof-shell", "public");
+  await mkdir(path.join(publicRoot, "assets"), { recursive: true });
+  await writeFile(path.join(publicRoot, "index.html"), "<!doctype html><title>ForgeProof</title>\n", "utf8");
+  await writeFile(path.join(publicRoot, "assets", "app.js"), "export {};\n", "utf8");
+
+  const first = await buildShell(root);
+  const firstBytes = await readFile(path.join(root, "dist", "forgeproof-shell", "build-manifest.json"), "utf8");
+  const second = await buildShell(root);
+  const secondBytes = await readFile(path.join(root, "dist", "forgeproof-shell", "build-manifest.json"), "utf8");
+
+  assert.deepEqual(first, second);
+  assert.equal(firstBytes, secondBytes);
+  assert.equal("generatedAt" in first, false);
+  assert.deepEqual(first.files.map((entry: { path: string }) => entry.path), ["assets/app.js", "index.html"]);
+});
+
+test("E2E preflight verifies the declared local runner without exposing paths", async () => {
+  const result = await inspectE2EDependencies({ projectRoot, requireBrowser: false });
+  assert.equal(result.ok, true);
+  assert.equal(result.packageDeclared, true);
+  assert.deepEqual(result.errors, []);
+  assert.equal(JSON.stringify(result).includes(os.homedir()), false);
+});

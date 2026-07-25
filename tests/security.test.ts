@@ -183,6 +183,25 @@ test("upstream checkout verifies directory identity, origin, and exact HEAD", as
   }), /Git repository check failed/);
 });
 
+test("upstream checkout rejects tracked changes but permits unrelated untracked files", async (context) => {
+  const parent = await temporaryDirectory("forgeproof-upstream-clean-");
+  context.after(() => rm(parent, { recursive: true, force: true }));
+  const repository = path.join(parent, "evoforge");
+  const revision = await createRepository(repository, "example/evoforge");
+  const expected = {
+    label: "EvoForge",
+    repository: "example/evoforge",
+    requiredRevision: revision
+  };
+
+  await writeFile(path.join(repository, "README.md"), "tracked change\n", "utf8");
+  await assert.rejects(() => verifyCheckout(repository, expected), /checkout has tracked changes/);
+
+  await writeFile(path.join(repository, "README.md"), "fixture\n", "utf8");
+  await writeFile(path.join(repository, "local-notes.txt"), "untracked and unrelated\n", "utf8");
+  await verifyCheckout(repository, expected);
+});
+
 test("upstream CLI reports Phase B blocked without failing Phase A", async () => {
   const { stdout } = await execFileAsync(process.execPath, [
     "scripts/check-upstreams.mjs",
