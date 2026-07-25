@@ -2,7 +2,7 @@
 
 > 页面会进化，证据也会跟着长出来。
 
-ForgeProof 是面向青少年 AI Builder 的无人值守前端交付系统：用户只提交一张不超过 100 字的需求卡和一句风格描述，系统自动写、画、验、修，并把每轮代码、素材、截图、缺陷、修复、回归和长跑日志编译成与版本绑定、可追溯、可复验的同一份交付。
+ForgeProof 的产品目标是面向青少年 AI Builder 提供无人值守前端交付：用户只提交一张不超过 100 字的需求卡和一句风格描述，目标系统自动写、画、验、修，并把每轮代码、素材、截图、缺陷、修复、回归和长跑日志编译成与版本绑定、可追溯、可复验的同一份交付。当前实现与真实验收证据分层如下，产品目标不等于已完成事实。
 
 ## 一句话融合逻辑
 
@@ -29,16 +29,31 @@ flowchart LR
 
 ## 事实边界
 
-本仓库是一份实施级融合规范，不把规划写成已完成事实。
+本仓库是一份实施级融合规范。事实按四层陈述，禁止跨层升级。
 
-- EvoForge 开发基线仍为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；2026-07-25 最新观察到的候选提交为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。该提交自己的 README 仍标记 `Candidate`，只实现 8/12 状态，`ACCEPT` 不可表示且 11 个浏览器 Gate 为 `UNAVAILABLE`，因此不是完成 SHA。
-- 候选提交增加了一次真实 `step-explore` 录屏关键帧验证摘要，但原始 `evidence/` 被排除且当前 checkout 中不存在，无法由 ForgeProof 重算。真实三轮、ACCEPT、素材重画、完整代码修复和 60 分钟长跑继续保持 `UNPROVEN`。
-- ForgeProof Phase A 已实现：使用永久标记的 `OFFLINE_FIXTURE` 打通 Manifest、Validator、BPP Projector、持久 journal/outbox、统一 Shell、Demo reset 和正式 Runtime Playwright E2E。这些证据只证明融合基础可运行，不代表真实比赛 Run。
-- EvoForge 状态链完成并固定真实 SHA 后进入 Phase B：只新增 `LiveEvoRunSource` 和真实事件映射，不重写 Phase A 模块。
-- BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，融合方案只复用可靠的 `http_json_metric_v1`，不虚构 BPP 浏览器执行能力。
-- EvoForge 与 BPP 是私有上游时，ForgeProof Actions 的精确 checkout Gate 需要仓库 secret `UPSTREAM_REPO_TOKEN`；该 fine-grained PAT 只需对两个上游授予只读 Contents。缺失时 CI 明确失败，不降级为跳过。
+### `IMPLEMENTED`：仓库实现事实
+
+- Phase A 的 `OFFLINE_FIXTURE` 路径已覆盖 Manifest、Validator、BPP Projector、持久 journal/outbox、统一 Shell、Demo reset 和 Runtime E2E。
+- recorded bundle 的不可变导入、source 选择、BPP 投影与离线恢复机制已有测试。测试使用的 bundle 仍是 `TEST_FIXTURE`；运行时字段出现 `RECORDED_ACTUAL_RUN` 不会把它变成真实 Run。
+- 已提交一段 hash/duration 绑定的 105 秒连续 `OFFLINE_FIXTURE` 录屏。它永久标记为 `NON_COMPETITION`，只证明 Demo 结构和录制机制。
+
+### 可复算证据：只证明上述实现
+
+- 所有机器索引证据必须是仓库内文件，并同时提供相对路径与完整 SHA-256。运行 `node scripts/validate-evidence-index.mjs` 会在缺路径、缺 hash、hash 不匹配、引用悬空或 fixture 被提升为真实证据时失败。
+- 浏览器截图属于 UI 回归材料。截图前后发生变化本身不证明素材经过模型重画，也不证明真实代码修复。
 - “500 Agent”只表示编排上限。当前可复算压测是 500 个逻辑任务、单进程实测峰值 12、0 Provider 请求、0 模型调用；真实模型并发仍为 `NOT_RUN`。
-- 团队经历、青少年真实使用、反馈原话和官方双赛道资格必须来自真实材料，不能由模型生成。
+
+### `BLOCKED`：真实运行与比赛证据
+
+- EvoForge 开发基线为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；观察候选为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。候选仍是 `CANDIDATE_8_OF_12`，`SOURCE_LOCK.json` 的 `completionRevision` 为 `null`，因此不是完成 SHA。
+- 真实三轮、`ACCEPT`、独立 `ESCALATE`、素材重画、完整代码修复、60 分钟无恢复长跑与真实离线回放均未附可复算证据。候选摘要、fixture、截图变化、声明时长、拼接日志或改写时间戳都不能解除阻断。
+- BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，不据此声明浏览器执行能力。
+- 上游为私有仓库时，精确 checkout Gate 依赖只读 `UPSTREAM_REPO_TOKEN`。仓库 secret scan 通过不证明外部凭据已经轮换。
+
+### `待官方确认`：外部规则与真人材料
+
+- 双赛道资格、赛前代码、仓库接入方式及提交时点等待官方书面确认。
+- 创作者经历、青少年真实使用、反馈原话和监护相关材料必须由真实人员提供，仓库不生成代填内容。
 
 ## 文档导航
 
@@ -84,7 +99,12 @@ CI 在 Linux 与 Windows 的含空格 clean-clone 路径中分别执行锁定安
 typecheck、build、依赖审计、secret scan、运行时命令烟测和融合 E2E。`forgeproof:dev`
 与 `forgeproof:demo` 的烟测会启动 loopback HTTP 服务、请求首页并正常关闭。
 
-浏览器证据位于 [`tests/e2e/evidence/non-competition/`](tests/e2e/evidence/non-competition/)，机器可读验收状态位于 [`evidence/index.json`](evidence/index.json)。两者都固定为 Phase A `OFFLINE_FIXTURE`，不作为真实三轮、长跑或赛道通过证据。
+浏览器回归材料位于 [`tests/e2e/evidence/`](tests/e2e/evidence/)，机器可读双赛道台账位于 [`evidence/index.json`](evidence/index.json)。`non-competition/` 与 `test-fixture/` 下的内容都固定为 Phase A `OFFLINE_FIXTURE`，不作为真实三轮、素材重画、长跑或赛道通过证据。索引校验命令：
+
+```powershell
+node scripts/validate-evidence-index.mjs
+node --import tsx --test tests/evidence-index.test.ts
+```
 
 ## 推荐仓库策略
 

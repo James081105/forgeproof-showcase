@@ -2,30 +2,30 @@
 
 本文件只依据项目负责人提供的阶跃星辰与智能少年赛道原文设计产品 Gate。官方是否允许同一项目同时申报两个赛道、赛前代码和合并仓库的总规则仍应取得书面确认。
 
-> 当前状态：Phase A 的 `OFFLINE_FIXTURE` 融合 Gate 已通过，但以下表格是 Phase B 与最终提交目标，不是已完成清单。EvoForge 状态链仍在开发，因此三轮、ACCEPT、素材重画、代码修复、长跑和盲测证据均未通过赛道 Gate。Fixture 测试不提升真实运行状态。
+> 当前状态：Phase A 的 fixture 融合能力属于 `IMPLEMENTED`，但赛道证据仍是 `FIXTURE_ONLY`、`BLOCKED` 或 `UNPROVEN`。EvoForge 状态链仍在开发，因此三轮、`ACCEPT`、素材重画、代码修复、无恢复长跑和盲测均没有 `REAL_EVIDENCE`。候选提交、recorded 测试 bundle、105 秒离线录屏和截图变化都不提升真实运行状态。
 
 ## 1. 阶跃星辰
 
-| ID | 赛道要求 | ForgeProof 实现 | 提交证据 | Gate | 当前状态 |
+| ID | 赛道要求 | 实现状态 | 真实证据状态 | 验收状态 | 缺口 |
 |---|---|---|---|---|---|
-| `TRACK-STEP-01` | 输入 ≤100 字需求 + 一句风格 | 首页唯一两字段协议 | 请求体、前后端测试、录屏 | P0 | `UNPROVEN` |
-| `TRACK-STEP-02` | 前端生成 | EvoForge BUILD | 每轮代码与 build hash | P0 | `BLOCKED` |
-| `TRACK-STEP-03` | 素材自产/搜索 | 生图 Worker 和素材账本 | 调用 ID、用途、成本、素材 hash | P0 | `BLOCKED` |
-| `TRACK-STEP-04` | 独立 Verify | 独立身份和调用阶段 | 模型/版本、截图 hash、结构化报告 | P0 | `BLOCKED` |
-| `TRACK-STEP-05` | 多模态截图理解 | Verify 输入真实截图 | 原始调用和 Finding | P0 | `BLOCKED` |
-| `TRACK-STEP-06` | 素材切题/风格检查 | asset relevance/style score | 被打回重画的真实案例 | P0 | `BLOCKED` |
-| `TRACK-STEP-07` | 浏览器交互 | Playwright 点击/填表 | trace、失败步骤、回归 | 竞争 P0 | `BLOCKED` |
-| `TRACK-STEP-08` | 自主改代码或重画 | TRIAGE Repair Router | PATCH/REGENERATE/BOTH | P0 | `BLOCKED` |
-| `TRACK-STEP-09` | 至少三轮无人闭环 | 12 状态 controller | 完整事件链、人工事件为零 | P0 | `BLOCKED` |
-| `TRACK-STEP-10` | 长跑不少于一小时 | checkpoint、heartbeat、预算 | 60+ 分钟原始日志和曲线 | P0 | `BLOCKED` |
-| `TRACK-STEP-11` | 解决两个长程难题 | 漂移守卫、断点续跑等 | 真实翻车和工程修复 | P0 | `UNPROVEN` |
-| `TRACK-STEP-12` | 最终网页 | 统一 Result 首屏 | 可现场操作页面 | P0 | `UNPROVEN` |
-| `TRACK-STEP-13` | 完整迭代轨迹 | Manifest + Proof | 每轮截图、素材、结论和摘要 | P0 | `BLOCKED` |
-| `TRACK-STEP-14` | 生图调用摘要 | 成本账本 | 次数、用途、金额 | P0 | `BLOCKED` |
-| `TRACK-STEP-15` | 隐藏卡盲测 | 同一真实入口 | 现场运行与备用策略 | P0 | `BLOCKED` |
-| `TRACK-STEP-16` | 一键运行和 ≤3 分钟视频 | scripts + 105 秒 Demo | README、视频链接 | P0 | `FAIL` |
+| `TRACK-STEP-01` | 输入 ≤100 字需求 + 一句风格 | `IMPLEMENTED` | `FIXTURE_ONLY` | `UNPROVEN` | 需真实现场输入记录 |
+| `TRACK-STEP-02` | 前端生成 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 完成 SHA、真实每轮 build hash |
+| `TRACK-STEP-03` | 素材自产/搜索 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 真实调用 ID、用途、成本、素材 hash |
+| `TRACK-STEP-04` | 独立 Verify | `PARTIAL` | `BLOCKED` | `BLOCKED` | 独立身份与原始调用证据 |
+| `TRACK-STEP-05` | 多模态截图理解 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 原始截图输入、调用与 Finding |
+| `TRACK-STEP-06` | 素材切题/风格检查 | `PARTIAL` | `BLOCKED` | `BLOCKED` | old/new 素材、模型调用、replacement edge、回归；截图变化不计 |
+| `TRACK-STEP-07` | 浏览器交互 | `IMPLEMENTED` | `FIXTURE_ONLY` | `BLOCKED` | 真实 trace、失败步骤和回归 |
+| `TRACK-STEP-08` | 自主改代码或重画 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 真实 PATCH/REGENERATE/BOTH 因果链 |
+| `TRACK-STEP-09` | 至少三轮无人闭环 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 完成 SHA、原始事件链、人工事件审计 |
+| `TRACK-STEP-10` | 长跑不少于一小时 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 连续原始事件、checkpoint/recovery、成本序列；声明时长不计 |
+| `TRACK-STEP-11` | 解决两个长程难题 | `PARTIAL` | `MISSING` | `UNPROVEN` | 两个真实翻车和工程修复 |
+| `TRACK-STEP-12` | 最终网页 | `IMPLEMENTED` | `FIXTURE_ONLY` | `UNPROVEN` | 现场可操作真实页面 |
+| `TRACK-STEP-13` | 完整迭代轨迹 | `IMPLEMENTED` | `BLOCKED` | `BLOCKED` | 真实每轮截图、素材、结论和摘要 |
+| `TRACK-STEP-14` | 生图调用摘要 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 真实次数、用途、金额 |
+| `TRACK-STEP-15` | 隐藏卡盲测 | `PARTIAL` | `BLOCKED` | `BLOCKED` | 官方现场运行记录 |
+| `TRACK-STEP-16` | 一键运行和 ≤3 分钟视频 | `IMPLEMENTED` | `FIXTURE_ONLY` | `FAIL` | 现有 105 秒视频为 `NON_COMPETITION`，仍缺比赛视频 |
 
-`BLOCKED` 条目共同依赖真实 EvoForge 完成 SHA；当前 `completionRevision` 为 `null`。逐条证据和阻断原因见 [`evidence/index.json`](../evidence/index.json)，人工索引见 [`evidence/index.md`](../evidence/index.md)。
+`BLOCKED` 条目共同依赖真实 EvoForge 完成 SHA；当前 `completionRevision` 为 `null`。逐条证据路径、SHA-256、分类和阻断原因见 [`evidence/index.json`](../evidence/index.json)，人工索引见 [`evidence/index.md`](../evidence/index.md)。
 
 ### 评分对应
 
@@ -52,13 +52,13 @@
 
 ### 当前状态索引
 
-| ID | 验收项 | 当前状态 |
-|---|---|---|
-| `TRACK-YOUTH-01` | 创作者身份、真实经历与具体困难由本人核验 | `UNPROVEN` |
-| `TRACK-YOUTH-02` | 创作者真实 dogfooding Run 与复盘 | `UNPROVEN` |
-| `TRACK-YOUTH-03` | 同龄 Builder 外部反馈原话 | `UNPROVEN` |
-| `TRACK-YOUTH-04` | 真实三轮、双路修复、长跑与统一 Proof 完成度 | `BLOCKED` |
-| `TRACK-YOUTH-05` | 真实 10 后或家长试用证据 | `UNPROVEN` |
+| ID | 验收项 | 实现状态 | 真实证据状态 | 验收状态 |
+|---|---|---|---|---|
+| `TRACK-YOUTH-01` | 创作者身份、真实经历与具体困难由本人核验 | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-02` | 创作者真实 dogfooding Run 与复盘 | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-03` | 同龄 Builder 外部反馈原话 | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-04` | 真实三轮、双路修复、长跑与统一 Proof 完成度 | `PARTIAL` | `BLOCKED` | `BLOCKED` |
+| `TRACK-YOUTH-05` | 真实 10 后或家长试用证据 | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
 
 ### 唯一性 40%
 

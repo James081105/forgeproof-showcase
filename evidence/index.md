@@ -1,89 +1,79 @@
-# Phase A / Phase B 验收与证据索引
+# 双赛道验收与证据索引
 
-> clean-clone 已验证基线：`5d2a97d253bcd626e92fe1321d980a67d5f2b39d`
+> 基线：`f97e77c94cf0c4beb25d834c6b30aa1b1c032761`
 >
-> 分支：`codex/phase-a-core`
+> 分支：`codex/acceptance-finalize`
 >
-> 机器索引：[`evidence/index.json`](index.json)
+> 机器索引：[`index.json`](index.json)
 
 ## 结论
 
-| 范围 | 结论 | 直接依据 |
+| 层级 | 当前结论 | 边界 |
 |---|---|---|
-| Phase A Development Go | `PASS` | 107/107 测试、正式 Runtime E2E 6/6、五个一键命令、上游 SHA 锁定与 secret scan 通过 |
-| Phase B Release Go | `BLOCKED` | EvoForge `completionRevision` 为 `null`，`ACCEPT` 不可表示，真实运行证据不存在 |
-| 阶跃星辰赛道 Gate | `FAIL/BLOCKED/UNPROVEN` | Phase A Fixture 不提升赛道状态；真实三轮、长跑、盲测和视频仍未齐 |
-| 智能少年材料 | `BLOCKED/UNPROVEN` | 创作者经历、dogfooding、外部反馈和 10 后证据必须来自真人 |
-| 赛事规则 | `待官方确认` | 双赛道、赛前代码、仓库接入和提交时点尚无书面裁定 |
+| 仓库实现 | `IMPLEMENTED` | Manifest/Proof 校验、recorded bundle 导入、source 选择、BPP 投影、离线恢复和 105 秒离线 Demo 均有 hash 绑定测试 |
+| 真实比赛 Run | `BLOCKED` | EvoForge `completionRevision = null`；真实三轮、`ACCEPT`/`ESCALATE`、双路修复和长跑证据不存在 |
+| 阶跃星辰 | `FAIL/BLOCKED/UNPROVEN` | fixture、recorded 测试 bundle、离线视频和截图不提升赛道状态 |
+| 智能少年 | `BLOCKED/UNPROVEN` | 创作者核验、dogfooding、同龄反馈和 10 后材料尚未附真实文件 |
+| 赛事规则 | `待官方确认` | 双赛道、赛前代码、仓库接入和提交时点等待书面答复 |
 
-不存在真实 `ACCEPT`、真实三轮、素材重画、代码修复、60 分钟长跑、隐藏卡或比赛通过结论。
+不存在可声明为 `REAL_EVIDENCE` 的比赛材料。观察候选 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902` 仍是 `CANDIDATE_8_OF_12`，不是完成 SHA。
 
-## 事实边界
+## 已实现但非真实证据
 
-- EvoForge 开发基线：`a47168bf074e48964b9cf95065661c1385c4d5b4`。
-- EvoForge 最新观察候选：`f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。
-- `SOURCE_LOCK.json`：`completionRevision = null`、`implementationStatus = CANDIDATE_8_OF_12`、`currentIntegrationMode = OFFLINE_FIXTURE`。
-- EvoForge 上游结果：`220 PASS / 32 FAIL / 252 total`；这是整体 `FAIL`。
-- BPP 冻结 SHA：`8e83fa9dda72b5a509b39457155eac45da4cebcb`。
-- 曾暴露的 Provider 凭据必须在外部轮换；仓库 secret scan 通过不证明外部轮换完成。
-
-## 当前命令证据
-
-| 命令 | 结果 | 说明 |
-|---|---|---|
-| `npm test` | `PASS` | Schema/语义/链接通过；107/107 测试通过 |
-| `npm run typecheck` | `PASS` | `tsc --noEmit` 完成 |
-| `npm run test:e2e` | `PASS` | 正式持久 Runtime；desktop + Pixel 7，6/6；前后 worktree delta 为 0 |
-| `npm audit --audit-level=high` | `PASS` | 0 vulnerabilities |
-| `node scripts/secret-scan.mjs .` | `PASS` | 126 个文本文件、12 个证据二进制，0 opaque/finding |
-| `npm run source:verify` | `PASS/BLOCKED` | 两个上游 SHA/origin/HEAD/tracked-clean 通过；Phase A READY；Phase B 因 `completionRevision=null` 阻断 |
-| `npm run ci:clean-clone` | `PASS` | 新 clone 安装 17 个包，完整 Gate 与 clean-tree 通过 |
-| [PR CI upstream identity job](https://github.com/AdventureX-Ciallo/forgeproof/actions/runs/30152651701/job/89665513383) | `FAIL` | 当前 `GITHUB_TOKEN` 无权 checkout 私有兄弟仓库；需 `UPSTREAM_REPO_TOKEN` |
-
-## Phase A Gate
-
-| ID | 状态 | 验收点 | 证据 |
+| ID | 实现状态 | 证据分类 | 说明 |
 |---|---|---|---|
-| `A-SOURCE-01` | `PASS` | 上游 SHA 和 Fixture 边界锁定 | `SOURCE_LOCK.json`、`source:verify` |
-| `A-FIXTURE-01` | `PASS` | production Fixture 字节与 Manifest hash 一致 | `tests/core.test.ts`、`npm test` |
-| `A-OPS-01` | `PASS` | install/verify/reset/dev/demo 命令存在 | `package.json` |
-| `A-E2E-01` | `PASS` | 正式 Runtime、三次 reset、公开页、桌面/移动视口 | `tests/e2e/`、`npm run test:e2e` |
-| `A-SECURITY-01` | `PASS` | 仓库、浏览器 bundle、UTF-16 和 ZIP/trace 无已提交密钥 | `tests/security.test.ts`、secret scan |
-| `A-OVERALL` | `PASS` | Phase A Development Go | 上述 Gate 全部通过 |
+| `IMPL-EVIDENCE-INDEX-GATE` | `IMPLEMENTED` | `SOURCE_FACT` | 路径、SHA-256、分类、引用与 Source Lock 提升规则失败关闭 |
+| `IMPL-MANIFEST-VALIDATION` | `IMPLEMENTED` | `OFFLINE_FIXTURE` | 从磁盘重算 artifact hash，并校验事件链与 Proof 语义 |
+| `IMPL-RECORDED-IMPORT` | `IMPLEMENTED` | `TEST_FIXTURE` | recorded bundle 不可变导入机制 |
+| `IMPL-RUNTIME-SOURCE-GATE` | `IMPLEMENTED` | `TEST_FIXTURE` | 缺失或无效 bundle 失败关闭 |
+| `IMPL-RECORDED-BPP-PROJECTION` | `IMPLEMENTED` | `TEST_FIXTURE` | recorded bundle 到 BPP 的确定性投影 |
+| `IMPL-RECORDED-OFFLINE-RESILIENCE` | `IMPLEMENTED` | `TEST_FIXTURE` | 离线重载与 reset 机制 |
+| `IMPL-105-DEMO` | `IMPLEMENTED` | `NON_COMPETITION` | 105 秒连续录屏的 hash 与时长绑定 |
 
-## Phase B Gate
+`RECORDED_ACTUAL_RUN` 是 runtime 接受的一种模式值。测试 bundle 明确分类为 `TEST_FIXTURE`，因此该模式值本身不是“真实 Run”证明。
 
-| ID | 状态 | 验收点 | 证据/依赖 |
+## 阶跃星辰台账
+
+| 状态组合 | 条目 |
+|---|---|
+| `IMPLEMENTED / FIXTURE_ONLY / UNPROVEN` | `TRACK-STEP-01`、`TRACK-STEP-12` |
+| `IMPLEMENTED / FIXTURE_ONLY / BLOCKED` | `TRACK-STEP-07` |
+| `IMPLEMENTED / FIXTURE_ONLY / FAIL` | `TRACK-STEP-16`；现有视频永久标记为 `NON_COMPETITION` |
+| `PARTIAL / BLOCKED / BLOCKED` | `TRACK-STEP-02`–`06`、`08`–`10`、`14`–`15` |
+| `IMPLEMENTED / BLOCKED / BLOCKED` | `TRACK-STEP-13`；只实现证据结构，真实轨迹缺失 |
+| `PARTIAL / MISSING / UNPROVEN` | `TRACK-STEP-11` |
+
+素材重画必须同时具有原始模型调用、old/new 素材文件、replacement edge 和回归 verdict。截图变化不满足这些类型。60 分钟长跑必须具有连续原始事件链、checkpoint、存在恢复时的 recovery event 和原始成本序列；声明时长、拼接日志或改写时间戳不满足 Gate。
+
+## 智能少年台账
+
+| ID | 实现状态 | 真实证据 | 验收 |
 |---|---|---|---|
-| `B-SOURCE-01` | `BLOCKED` | 固定真实 EvoForge 完成 SHA | `SOURCE_LOCK.json` 中为 `null` |
-| `B-UPSTREAM-TEST-01` | `FAIL` | 上游测试全绿 | `220/252` |
-| `B-KEY-01` | `BLOCKED` | 凭据轮换并附外部证据 | 需外部控制面操作 |
-| `B-LIVE-01` | `BLOCKED` | LiveEvoRunSource 接真实完成 SHA | 依赖 `B-SOURCE-01` |
-| `B-ACCEPT-01` | `BLOCKED` | 真实 `ACCEPT` 可表示且有 Run | f7f0259 不可表示 |
-| `B-RUN-EVIDENCE-01` | `BLOCKED` | 三轮、ESCALATE、双路修复、60 分钟、回放 | 依赖完成 SHA、Live Source 和 ACCEPT |
-| `B-OVERALL` | `BLOCKED` | Phase B Release Go | 上述硬门未满足 |
+| `TRACK-YOUTH-01` | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-02` | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-03` | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
+| `TRACK-YOUTH-04` | `PARTIAL` | `BLOCKED` | `BLOCKED` |
+| `TRACK-YOUTH-05` | `EXTERNAL_INPUT_REQUIRED` | `MISSING` | `UNPROVEN` |
 
-## 36 条验收状态
+## Fail-Closed 校验
 
-| 阶段 | PASS | FAIL | UNPROVEN | BLOCKED |
-|---|---:|---:|---:|---:|
-| Phase A（21 条） | 20 | 0 | 1 | 0 |
-| Phase B（15 条） | 0 | 0 | 0 | 15 |
+```powershell
+node scripts/validate-evidence-index.mjs
+node --import tsx --test tests/evidence-index.test.ts
+```
 
-- Phase A `PASS`：`GWT-01`–`03`、`GWT-15`–`24`、`GWT-28`、`GWT-30`–`35`。
-- Phase A `UNPROVEN`：`GWT-36`，尚无 105 秒连续 Demo 证据。
-- Phase B `BLOCKED`：`GWT-04`–`14`、`GWT-25`–`27`、`GWT-29`。
+校验器要求：
 
-## 任务记录
+- 每个 evidence ref 指向仓库内普通文件，禁止绝对路径、目录和 `..` 逃逸。
+- 每个 evidence artifact 必须有 64 位小写 SHA-256，且与当前字节一致。
+- `REAL_EVIDENCE` 只能来自 `REAL_RUN`、`HUMAN_ATTESTATION` 或 `OFFICIAL_RECORD`。
+- `OFFLINE_FIXTURE`、`TEST_FIXTURE`、`NON_COMPETITION` 和 `SOURCE_FACT` 不得提升为 `REAL_EVIDENCE`。
+- 真实素材重画、三轮与长跑声明必须具备其全部 `requiredEvidenceTypes`。
+- `completionRevision = null` 时，依赖完成 SHA 的条目保持 `BLOCKED`。
+- `BLOCKED` 必须列出 `blockedBy`；待确认条目保持 `待官方确认`。
 
-- Provider/model：`codex` / `gpt-5.6-sol`。
-- 完整读取集、命令、风险、时间戳和可复算输出 hash 位于 `index.json.task`。
-- `index.json` hash 算法：删除 `task.outputHash`，`JSON.stringify(value, null, 2) + "\n"`，UTF-8 SHA-256。
+索引自身也有 SHA-256：删除 `integrity.indexSha256` 后按 `JSON.stringify(value, null, 2) + "\n"` 计算。任何手工改状态但未重算完整性 hash 的提交都会失败。
 
-## 剩余风险
+## 待官方确认
 
-1. Phase A PASS 只适用于永久标记的 `OFFLINE_FIXTURE`。
-2. `completionRevision = null`、上游 32 项失败和 `ACCEPT` 不可表示共同阻断 Phase B。
-3. 105 秒连续 Demo、真实 60 分钟运行、创作者 dogfooding 和外部反馈仍未发生。
-4. 凭据轮换和赛事书面规则是外部解除条件。
-5. PR 的 upstream identity job 需配置对 EvoForge/BPP 具有只读 Contents 权限的 `UPSTREAM_REPO_TOKEN`；当前 CI 不得标记为全绿。
+`OFFICIAL-01`–`05` 分别覆盖双赛道资格、多赛道提交方式、赛前代码、既有仓库接入和最终提交时点。未取得书面材料前不推导为已合规。

@@ -15,7 +15,7 @@
 当前事实：
 
 1. EvoForge 状态链仍在开发。
-2. 当前 reference `a47168bf074e48964b9cf95065661c1385c4d5b4` 自述为 Candidate。
+2. 开发基线为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；最新观察候选为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`，仍是 `CANDIDATE_8_OF_12`，不是完成 SHA。
 3. 真实 12 状态闭环、三轮、ACCEPT、素材重画、代码修复和 60 分钟长跑尚未由 ForgeProof 验证。
 4. BPP 按完成和冻结状态使用，但其 Playwright runner 是占位能力。
 
