@@ -266,6 +266,36 @@ test("snapshot timeout is dead-lettered because frozen BPP state cannot reconcil
   assert.equal(client.creates.length, creates);
 });
 
+test("snapshot 5xx after remote persistence is dead-lettered and never published twice", async (t) => {
+  const journalPath = await tempJournal(t);
+  const client = new MemoryBppClient();
+  const createSnapshot = client.createSnapshot.bind(client);
+  client.createSnapshot = async (body, context) => {
+    await createSnapshot(body, context);
+    throw new BppClientFailure("BPP_503_AFTER_SNAPSHOT_COMMIT", "RETRYABLE", { statusCode: 503 });
+  };
+  const projector = await BppProjector.open({
+    journalPath,
+    client,
+    clock: () => BASE_TIME,
+    retryPolicy: { baseDelayMs: 0, maxDelayMs: 0, jitterRatio: 0 },
+  });
+
+  const result = await projector.project(fixtureBatch());
+  const snapshot = result.entries.at(-1);
+  assert.equal(result.syncStatus, "PROOF_SYNC_FAILED");
+  assert.equal(snapshot?.targetType, "SNAPSHOT");
+  assert.equal(snapshot?.state, "DEAD_LETTER");
+  assert.equal(snapshot?.lastFailure?.disposition, "PERMANENT");
+  assert.equal(snapshot?.lastFailure?.code, "SNAPSHOT_RECONCILIATION_UNAVAILABLE");
+  assert.equal(snapshot?.lastFailure?.statusCode, 503);
+  assert.equal(client.creates.filter((request) => request.targetType === "SNAPSHOT").length, 1);
+
+  const resumed = await projector.resume("run_fixture_01", MANIFEST_HASH);
+  assert.equal(resumed.syncStatus, "PROOF_SYNC_FAILED");
+  assert.equal(client.creates.filter((request) => request.targetType === "SNAPSHOT").length, 1);
+});
+
 test("HTTP client uses frozen BPP headers, route, and response envelope", async () => {
   let capturedUrl = "";
   let capturedHeaders: Headers | undefined;
@@ -315,6 +345,49 @@ test("restart recovers an in-flight send by looking up the projection before cre
     "PENDING->SENDING",
     "SENDING->ACKNOWLEDGED",
   ]);
+});
+
+test("same projector resume recovers an interrupted SENDING entry", async (t) => {
+  const journalPath = await tempJournal(t);
+  const client = new MemoryBppClient();
+  const projector = await BppProjector.open({ journalPath, client, clock: () => BASE_TIME });
+  const batch = fixtureBatch();
+  batch.intents = batch.intents.slice(0, 1);
+  const [pending] = await projector.journal.enqueue(
+    [{ runId: batch.proof.runId, manifestHash: batch.proof.manifestHash, intent: batch.intents[0]! }],
+    BASE_TIME,
+  );
+  await projector.journal.markSending(pending!.projectionKey, BASE_TIME);
+  client.state.project = { ...(batch.intents[0]!.payload as Record<string, unknown>), id: "remote_created_before_resume" };
+
+  const result = await projector.resume(batch.proof.runId, batch.proof.manifestHash);
+  assert.equal(result.syncStatus, "PROOF_SYNCED");
+  assert.equal(result.entries[0]?.state, "ACKNOWLEDGED");
+  assert.equal(result.entries[0]?.remote?.remoteId, "remote_created_before_resume");
+  assert.equal(client.creates.length, 0);
+  assert.equal(result.entries.some((entry) => entry.state === "SENDING"), false);
+});
+
+test("same projector resumeAll recovers interrupted SENDING entries", async (t) => {
+  const journalPath = await tempJournal(t);
+  const client = new MemoryBppClient();
+  const projector = await BppProjector.open({ journalPath, client, clock: () => BASE_TIME });
+  const batch = fixtureBatch();
+  batch.intents = batch.intents.slice(0, 1);
+  const [pending] = await projector.journal.enqueue(
+    [{ runId: batch.proof.runId, manifestHash: batch.proof.manifestHash, intent: batch.intents[0]! }],
+    BASE_TIME,
+  );
+  await projector.journal.markSending(pending!.projectionKey, BASE_TIME);
+  client.state.project = { ...(batch.intents[0]!.payload as Record<string, unknown>), id: "remote_created_before_resume_all" };
+
+  const [result] = await projector.resumeAll();
+  assert.ok(result);
+  assert.equal(result.syncStatus, "PROOF_SYNCED");
+  assert.equal(result.entries[0]?.state, "ACKNOWLEDGED");
+  assert.equal(result.entries[0]?.remote?.remoteId, "remote_created_before_resume_all");
+  assert.equal(client.creates.length, 0);
+  assert.equal(result.entries.some((entry) => entry.state === "SENDING"), false);
 });
 
 test("invalid, live, and secret-bearing proofs fail closed before any BPP call", async (t) => {

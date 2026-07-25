@@ -147,7 +147,7 @@ export class BppProjector {
     return this.#serialized(async () => {
       assertRunId(runId);
       assertManifestHash(manifestHash);
-      await this.journal.promoteDue(this.#clock());
+      await this.#recoverAndPromote();
       const existing = (await this.journal.list()).filter(
         (entry) => entry.runId === runId && entry.manifestHash === manifestHash,
       );
@@ -160,7 +160,7 @@ export class BppProjector {
 
   async resumeAll(): Promise<ProjectionResult[]> {
     return this.#serialized(async () => {
-      await this.journal.promoteDue(this.#clock());
+      await this.#recoverAndPromote();
       const groups = new Map<string, ProjectionJournalEntry[]>();
       for (const entry of await this.journal.list()) {
         const groupKey = `${entry.runId}\0${entry.manifestHash}`;
@@ -214,7 +214,7 @@ export class BppProjector {
     }
 
     try {
-      if (sending.targetType === "SNAPSHOT" && sending.lastFailure?.disposition === "AMBIGUOUS") {
+      if (sending.targetType === "SNAPSHOT" && sending.lastFailure && sending.lastFailure.disposition !== "PERMANENT") {
         throw new BppClientFailure("SNAPSHOT_RECONCILIATION_UNAVAILABLE", "PERMANENT");
       }
       if (sending.targetType !== "SNAPSHOT") {
@@ -235,26 +235,34 @@ export class BppProjector {
       return "ACKNOWLEDGED";
     } catch (error) {
       let failure = classifyBppFailure(error);
-      if (failure.disposition === "AMBIGUOUS") {
-        if (sending.targetType === "SNAPSHOT") {
-          failure = { disposition: "PERMANENT", code: "SNAPSHOT_RECONCILIATION_UNAVAILABLE" };
-        } else {
-          try {
-            const state = await this.#client.readWorkbenchState(request);
-            const reconciled = reconcileBppState(sending.targetType, body, state);
-            if (reconciled) {
-              const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled);
-              await this.journal.acknowledge(sending.projectionKey, remote, this.#clock());
-              return "ACKNOWLEDGED";
-            }
-          } catch (lookupError) {
-            const lookupFailure = classifyBppFailure(lookupError);
-            if (lookupFailure.disposition === "PERMANENT") failure = lookupFailure;
+      if (sending.targetType === "SNAPSHOT" && failure.disposition !== "PERMANENT") {
+        failure = {
+          disposition: "PERMANENT",
+          code: "SNAPSHOT_RECONCILIATION_UNAVAILABLE",
+          ...(failure.statusCode === undefined ? {} : { statusCode: failure.statusCode }),
+        };
+      } else if (failure.disposition === "AMBIGUOUS") {
+        try {
+          const state = await this.#client.readWorkbenchState(request);
+          const reconciled = reconcileBppState(sending.targetType, body, state);
+          if (reconciled) {
+            const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled);
+            await this.journal.acknowledge(sending.projectionKey, remote, this.#clock());
+            return "ACKNOWLEDGED";
           }
+        } catch (lookupError) {
+          const lookupFailure = classifyBppFailure(lookupError);
+          if (lookupFailure.disposition === "PERMANENT") failure = lookupFailure;
         }
       }
       return this.#recordFailure(sending, failure);
     }
+  }
+
+  async #recoverAndPromote(): Promise<void> {
+    const now = this.#clock();
+    await this.journal.recoverInterrupted(now);
+    await this.journal.promoteDue(now);
   }
 
   async #drainKeys(keys: readonly string[]): Promise<void> {
