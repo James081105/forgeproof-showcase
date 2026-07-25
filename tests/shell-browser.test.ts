@@ -10,6 +10,8 @@ interface ShellHooks {
   normalizeOfflinePublicResult(data: unknown, expectedSlug: string): unknown;
   normalizeEvidenceRun(data: unknown): unknown;
   evidenceRunSection(data: unknown): string;
+  fetchRecordedEvidenceSummary(): Promise<unknown>;
+  demoEvidencePanel(state: Record<string, unknown>): string;
 }
 
 async function createHarness(publicData: Record<string, unknown>, runtimeConfig?: Record<string, unknown>): Promise<{
@@ -66,7 +68,7 @@ async function createHarness(publicData: Record<string, unknown>, runtimeConfig?
       setTimeout
     }
   };
-  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult, normalizeEvidenceRun, evidenceRunSection };`, context);
+  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult, normalizeEvidenceRun, evidenceRunSection, fetchRecordedEvidenceSummary, demoEvidencePanel };`, context);
   return {
     app,
     hooks: context.__shellHooks as ShellHooks,
@@ -203,4 +205,59 @@ test("recorded evidence UI rejects wrong classification and unsafe downloads", a
   const css = await readFile(join(process.cwd(), "apps", "forgeproof-shell", "public", "styles.css"), "utf8");
   assert.match(css, /@media \(max-width: 680px\)[\s\S]*\.evidence-summary-grid,[\s\S]*grid-template-columns: 1fr/u);
   assert.match(css, /\.log-message\s*\{\s*grid-column: 1 \/ -1;/u);
+});
+
+test("demo loads rejected v4 summary directly without requiring RecordedActualRunSource", async () => {
+  const summary = {
+    classification: "RECORDED_ACTUAL_RUN",
+    status: "COMPLETED",
+    durationMs: 3_600_007,
+    eventCount: 715,
+    metricCount: 712,
+    recoveryCount: 1,
+    converter: {
+      status: "REJECTED",
+      code: "EVO_FINAL_CANDIDATE_MISMATCH",
+      message: "Final candidate mismatch"
+    },
+    series: [
+      { elapsedMs: 0, eventCount: 1 },
+      { elapsedMs: 3_600_007, eventCount: 715 }
+    ],
+    logTail: [{ seq: 297, kind: "RECOVERY", message: "PID changed" }],
+    downloads: [{ label: "events", kind: "JSONL", url: "/api/forgeproof/recorded-run/events?tail=500" }]
+  };
+  const harness = await createHarness(summary);
+  const evidence = await harness.hooks.fetchRecordedEvidenceSummary();
+  const html = harness.hooks.demoEvidencePanel({ phase: "loaded", data: evidence });
+
+  assert.deepEqual(harness.requests, ["/api/forgeproof/recorded-run/summary"]);
+  assert.match(html, /v4 连续运行日志/u);
+  assert.match(html, /3600007 ms/u);
+  assert.match(html, /CONVERTER REJECTED/u);
+  assert.match(html, /\/api\/forgeproof\/recorded-run\/events\?tail=500/u);
+  assert.doesNotMatch(html, /OFFLINE_FIXTURE 强制|Fixture 数据/u);
+});
+
+test("demo evidence failure is explicit and never substitutes fixture facts", async () => {
+  const harness = await createHarness({ classification: "OFFLINE_FIXTURE", durationMs: 3_600_007 });
+  let rejection: unknown;
+  try {
+    await harness.hooks.fetchRecordedEvidenceSummary();
+  } catch (error) {
+    rejection = error;
+  }
+  assert.equal(typeof rejection, "object");
+  assert.equal((rejection as { code?: string }).code, "RESPONSE_INVALID");
+  const html = harness.hooks.demoEvidencePanel({
+    phase: "error",
+    error: rejection
+  });
+  assert.match(html, /v4 日志未配置或读取失败/u);
+  assert.match(html, /未使用 Fixture 数据替代/u);
+  assert.match(html, /RESPONSE_INVALID/u);
+  assert.doesNotMatch(html, /3600007/u);
+
+  const appSource = await readFile(join(process.cwd(), "apps", "forgeproof-shell", "public", "app.js"), "utf8");
+  assert.match(appSource, /route\.name === "demo"\) beginDemoLoad\(\)/u);
 });

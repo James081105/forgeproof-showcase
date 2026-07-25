@@ -252,7 +252,7 @@ function normalizeOfflineResult(data, expectedRunId = null) {
     rounds: Array.isArray(data.rounds) ? data.rounds.filter(isRecord) : [],
     repairs: Array.isArray(data.repairs) ? data.repairs.filter(isRecord) : [],
     longRun: isRecord(data.longRun) ? data.longRun : null,
-    evidenceRun: normalizeEvidenceRun(data.evidenceRun),
+    evidenceRun: IS_RECORDED ? normalizeEvidenceRun(data.evidenceRun) : null,
     proof: {
       runId: run.runId,
       sourceMode: MODE,
@@ -280,14 +280,24 @@ function optionalFiniteNumber(value) {
 function safeEvidenceDownloadUrl(value) {
   if (typeof value !== "string") return null;
   const normalized = value.trim();
-  return /^\/api\/forgeproof\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+$/u.test(normalized) &&
-    !/(?:^|\/|%2f)\.\.(?:\/|%2f|$)/iu.test(normalized)
-    ? normalized
-    : null;
+  if (!/^\/api\/forgeproof\//u.test(normalized) || /(?:^|\/|%2f)\.\.(?:\/|%2f|$)/iu.test(normalized)) return null;
+  let parsed;
+  try {
+    parsed = new URL(normalized, "http://forgeproof.local");
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== "http://forgeproof.local" || parsed.hash ||
+      !/^\/api\/forgeproof\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+$/u.test(parsed.pathname)) return null;
+  const allowedQueryKeys = new Set(["offset", "limit", "tail", "stream"]);
+  for (const [key, queryValue] of parsed.searchParams) {
+    if (!allowedQueryKeys.has(key) || !/^[A-Za-z0-9._-]{1,80}$/u.test(queryValue)) return null;
+  }
+  return `${parsed.pathname}${parsed.search}`;
 }
 
 function normalizeEvidenceRun(value) {
-  if (!IS_RECORDED || !isRecord(value) || value.classification !== "RECORDED_ACTUAL_RUN") return null;
+  if (!isRecord(value) || value.classification !== "RECORDED_ACTUAL_RUN") return null;
   const converter = isRecord(value.converter) && value.converter.status === "REJECTED"
     ? {
         status: "REJECTED",
@@ -822,7 +832,41 @@ async function beginPublicResultLoad(slug) {
   }
 }
 
-function renderDemo() {
+function demoEvidencePanel(state) {
+  if (state.phase === "loaded") return evidenceRunSection(state.data);
+  if (state.phase === "error") {
+    const detail = friendlyError("read", state.error);
+    return `<section class="section-block demo-evidence-state" aria-labelledby="demo-evidence-title">
+      <div class="section-header"><div><p class="eyebrow">Durable run evidence</p><h2 id="demo-evidence-title">v4 连续运行日志</h2></div><span class="tag">NOT CONFIGURED</span></div>
+      <div class="notice is-error" role="alert"><span><strong>v4 日志未配置或读取失败。</strong><br />页面未使用 Fixture 数据替代。</span><span class="mono">${escapeHtml(detail.code)}</span></div>
+      <div class="section-content"><button class="secondary-button compact-button" id="retry-demo-evidence" type="button">重试日志读取</button></div>
+    </section>`;
+  }
+  return `<section class="section-block demo-evidence-state" aria-labelledby="demo-evidence-title">
+    <div class="section-header"><div><p class="eyebrow">Durable run evidence</p><h2 id="demo-evidence-title">v4 连续运行日志</h2></div><span class="tag">READING</span></div>
+    <div class="section-content"><div class="evidence-chart-empty" role="status">正在从 Gateway 读取已安装的 v4 summary；不会回退到 Fixture。</div></div>
+  </section>`;
+}
+
+async function fetchRecordedEvidenceSummary() {
+  const data = await apiJson("/api/forgeproof/recorded-run/summary");
+  const evidence = normalizeEvidenceRun(data);
+  if (!evidence) throw new ApiRequestError("RESPONSE_INVALID");
+  return evidence;
+}
+
+async function beginDemoLoad() {
+  const generation = ++renderGeneration;
+  renderDemo({ phase: "loading" });
+  try {
+    const evidence = await fetchRecordedEvidenceSummary();
+    if (generation === renderGeneration) renderDemo({ phase: "loaded", data: evidence });
+  } catch (error) {
+    if (generation === renderGeneration) renderDemo({ phase: "error", error });
+  }
+}
+
+function renderDemo(evidenceState = { phase: "loading" }) {
   const backup = isRecord(runtimeConfig.demoBackup) ? runtimeConfig.demoBackup : {};
   const latestRunId = safeRunId(runtimeConfig.latestRunId);
   const backupPanel = IS_RECORDED
@@ -856,6 +900,7 @@ function renderDemo() {
       </aside>
     </div>
     ${backupPanel}
+    ${demoEvidencePanel(evidenceState)}
   </main>`, `Demo · ${MODE} reset`);
   const button = document.querySelector("#demo-reset");
   const state = document.querySelector("#reset-state");
@@ -883,6 +928,7 @@ function renderDemo() {
       button.textContent = "重置 Demo";
     }
   });
+  document.querySelector("#retry-demo-evidence")?.addEventListener("click", beginDemoLoad);
 }
 
 function clearRecordedApiCache() {
@@ -912,7 +958,7 @@ function render() {
   else if (route.name === "run") beginRunLoad(route.runId);
   else if (route.name === "result") beginResultLoad(route.runId);
   else if (route.name === "public") beginPublicResultLoad(route.slug);
-  else if (route.name === "demo") renderDemo();
+  else if (route.name === "demo") beginDemoLoad();
   else renderNotFound();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
