@@ -5,7 +5,7 @@ function usage(): never {
   throw new Error(
     "usage: node --import tsx packages/evo-adapter/src/recorded-bundle-cli.ts " +
     "--evo-run-root PATH --output-root PATH --evoforge-revision SHA --forgeproof-revision SHA " +
-    "[--bpp-revision SHA]"
+    "[--bpp-revision SHA] [--requirement-title EXACT_SOURCE_CARD_LINE] [--style-reference TEXT]"
   );
 }
 
@@ -27,7 +27,9 @@ const allowed = new Set([
   "--output-root",
   "--evoforge-revision",
   "--forgeproof-revision",
-  "--bpp-revision"
+  "--bpp-revision",
+  "--requirement-title",
+  "--style-reference"
 ]);
 for (const key of args.keys()) if (!allowed.has(key)) usage();
 const required = (name: string): string => args.get(name) ?? usage();
@@ -37,7 +39,9 @@ const result = await convertEvoRunToRecordedBundle({
   outputRoot: resolve(required("--output-root")),
   evoforgeRevision: required("--evoforge-revision"),
   forgeproofRevision: required("--forgeproof-revision"),
-  ...(args.has("--bpp-revision") ? { bppRevision: required("--bpp-revision") } : {})
+  ...(args.has("--bpp-revision") ? { bppRevision: required("--bpp-revision") } : {}),
+  ...(args.has("--requirement-title") ? { requirementTitle: required("--requirement-title") } : {}),
+  ...(args.has("--style-reference") ? { styleReference: required("--style-reference") } : {})
 });
 
 process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

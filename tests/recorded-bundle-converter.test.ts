@@ -52,14 +52,14 @@ interface FixtureResult {
   terminalRef: string;
 }
 
-async function makeSourceFixture(base: string): Promise<FixtureResult> {
+async function makeSourceFixture(base: string, options: { requirement?: string; requirementTitle?: string; style?: string; commitStyle?: boolean } = {}): Promise<FixtureResult> {
   const root = join(base, "evo-run");
   const completionRoot = join(root, "completion");
-  const requirement = "Create a deterministic reversible music drawing tool";
-  const style = "Quiet workbench with clear side-by-side results";
+  const requirement = options.requirement ?? "Create a deterministic reversible music drawing tool";
+  const style = options.style ?? "Quiet workbench with clear side-by-side results";
   await write(root, "inputs/requirement-card.txt", `${requirement}\n`);
   await write(root, "inputs/style-reference.txt", `${style}\n`);
-  const requirementHash = computeRequirementHash({ requirementText: requirement, styleText: style });
+  const requirementHash = computeRequirementHash({ requirementText: options.requirementTitle ?? requirement, styleText: style });
 
   const candidates = [
     Buffer.from("<html><body>initial</body></html>\n"),
@@ -102,6 +102,7 @@ async function makeSourceFixture(base: string): Promise<FixtureResult> {
   };
 
   const requirementBytes = await readFile(join(root, "inputs", "requirement-card.txt"));
+  const styleBytes = await readFile(join(root, "inputs", "style-reference.txt"));
   const sourceLock = {
     source_kind: "TEST_FIXTURE_REQUIREMENT_AND_HTML",
     requirement_card: {
@@ -109,7 +110,15 @@ async function makeSourceFixture(base: string): Promise<FixtureResult> {
       sha256: sha256Bytes(requirementBytes),
       byte_length: requirementBytes.length,
       utf8: requirementBytes.toString("utf8")
-    }
+    },
+    ...(options.commitStyle === false ? {} : {
+      style_reference: {
+        ref: join(root, "inputs", "style-reference.txt"),
+        sha256: sha256Bytes(styleBytes),
+        byte_length: styleBytes.length,
+        utf8: styleBytes.toString("utf8")
+      }
+    })
   };
   const sourceEvidence = await addEvidence({ ref: "artifacts/source-lock.json", value: sourceLock, artifactType: "SourceVideo", round: null, actor: "INVENTORY" });
   const initialEvidence = await addEvidence({ ref: "artifacts/initial-candidate.html", value: candidates[0]!, artifactType: "HtmlArtifact", round: null, actor: "BUILDER", mediaType: "text/html" });
@@ -357,6 +366,50 @@ test("test-only conversion writes a validated immutable TEST_FIXTURE bundle", as
   assert.equal(manifest.longRun.unattendedMinutes, 63);
   assert.equal(manifest.rounds.length, 3);
   assert.ok(manifest.rounds.flatMap((round: Json) => round.repairs as unknown[]).length >= 2);
+  const inputArtifacts = manifest.rounds.at(-1).artifacts.filter((artifact: Json) => String(artifact.artifactId).startsWith("source-input-") || artifact.artifactId === "recorded-input-projection");
+  assert.deepEqual(inputArtifacts.map((artifact: Json) => artifact.artifactId).sort(), [
+    "recorded-input-projection",
+    "source-input-lock",
+    "source-input-requirement-card",
+    "source-input-style-reference"
+  ]);
+});
+
+test("long committed card requires an exact explicit title and preserves the complete card as a hash-bound artifact", async (context) => {
+  const base = await mkdtemp(join(tmpdir(), "forgeproof-converter-long-card-"));
+  context.after(() => import("node:fs/promises").then(({ rm }) => rm(base, { recursive: true, force: true })));
+  const title = "Music synesthesia";
+  const requirement = `${title}\n${"Detailed reversible requirement. ".repeat(8)}`;
+  const style = "Quiet evidence workbench";
+  const fixture = await makeSourceFixture(base, { requirement, requirementTitle: title, style, commitStyle: false });
+  await assert.rejects(
+    convertEvoRunToRecordedBundle({ evoRunRoot: fixture.root, outputRoot: join(base, "missing-title"), evoforgeRevision: REVISION, forgeproofRevision: REVISION, styleReference: style, allowTestFixture: true }),
+    (error: unknown) => error instanceof RecordedBundleConversionError && error.code === "EVO_REQUIREMENT_TITLE_REQUIRED"
+  );
+  await assert.rejects(
+    convertEvoRunToRecordedBundle({ evoRunRoot: fixture.root, outputRoot: join(base, "invented-title"), evoforgeRevision: REVISION, forgeproofRevision: REVISION, requirementTitle: "Invented summary", styleReference: style, allowTestFixture: true }),
+    (error: unknown) => error instanceof RecordedBundleConversionError && error.code === "EVO_REQUIREMENT_TITLE_INVALID"
+  );
+  const result = await convertEvoRunToRecordedBundle({ evoRunRoot: fixture.root, outputRoot: join(base, "bundle"), evoforgeRevision: REVISION, forgeproofRevision: REVISION, requirementTitle: title, styleReference: style, allowTestFixture: true });
+  const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+  assert.equal(manifest.input.requirementCard, title);
+  const sourceArtifact = manifest.rounds.at(-1).artifacts.find((artifact: Json) => artifact.artifactId === "source-input-requirement-card");
+  assert.equal(sourceArtifact.sha256, sha256Bytes(await readFile(join(fixture.root, "inputs", "requirement-card.txt"))));
+  assert.equal(await readFile(join(dirname(result.manifestPath), sourceArtifact.relativePath), "utf8"), `${requirement}\n`);
+  const projectionArtifact = manifest.rounds.at(-1).artifacts.find((artifact: Json) => artifact.artifactId === "recorded-input-projection");
+  const projection = JSON.parse(await readFile(join(dirname(result.manifestPath), projectionArtifact.relativePath), "utf8"));
+  assert.equal(projection.requirementTitleSource, "EXPLICIT_MATCHED_SOURCE_LINE");
+  assert.equal(projection.styleReference.source, "EXPLICIT_CONVERTER_INPUT");
+});
+
+test("missing style source fails closed without explicit converter input", async (context) => {
+  const base = await mkdtemp(join(tmpdir(), "forgeproof-converter-style-source-"));
+  context.after(() => import("node:fs/promises").then(({ rm }) => rm(base, { recursive: true, force: true })));
+  const fixture = await makeSourceFixture(base, { commitStyle: false });
+  await assert.rejects(
+    convertEvoRunToRecordedBundle({ evoRunRoot: fixture.root, outputRoot: join(base, "bundle"), evoforgeRevision: REVISION, forgeproofRevision: REVISION, allowTestFixture: true }),
+    (error: unknown) => error instanceof RecordedBundleConversionError && error.code === "EVO_STYLE_SOURCE_REQUIRED"
+  );
 });
 
 test("production conversion rejects TEST_FIXTURE input before writing output", async (context) => {

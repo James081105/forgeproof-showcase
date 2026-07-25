@@ -82,6 +82,8 @@ export interface ConvertRecordedRunOptions {
   evoforgeRevision: string;
   forgeproofRevision: string;
   bppRevision?: string;
+  requirementTitle?: string;
+  styleReference?: string;
   allowTestFixture?: boolean;
 }
 
@@ -156,6 +158,19 @@ function equalJson(left: unknown, right: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+function unicodeLength(value: string): number {
+  return [...value].length;
+}
+
+function committedText(bytes: Buffer, name: string, maximum: number): string {
+  const value = bytes.toString("utf8").trim();
+  const length = unicodeLength(value);
+  if (length < 1 || length > maximum) {
+    fail("EVO_REQUIREMENT_INVALID", `${name} must contain 1..${maximum} Unicode code points without truncation`);
+  }
+  return value;
 }
 
 function isContained(root: string, target: string): boolean {
@@ -549,18 +564,75 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
   if (committedTerminal.type !== finalState) fail("EVO_TERMINAL_UNCOMMITTED", "TerminalRecord type contradicts completion finalState");
   if (finalState === "ACCEPT") await verifyFinalCandidate(runRoot, completionRoot, committedTerminal, sourceRounds.length);
 
-  const sourceLock = await jsonFile(completionRoot, "artifacts/source-lock.json", "completion source lock");
+  const sourceLockBytes = await regularBytes(completionRoot, "artifacts/source-lock.json", "completion source lock");
+  const sourceLock = parseJsonBytes(sourceLockBytes, "completion source lock");
   const requirementRecord = record(sourceLock.requirement_card, "source-lock requirement_card");
   const requirementBytes = await regularBytes(runRoot, "inputs/requirement-card.txt", "requirement-card.txt");
   if (sha256Bytes(requirementBytes) !== hash(requirementRecord.sha256, "requirement-card sha256") || requirementRecord.byte_length !== requirementBytes.length || requirementRecord.utf8 !== requirementBytes.toString("utf8")) {
     fail("EVO_REQUIREMENT_INVALID", "requirement card does not match source-lock bytes");
   }
-  const requirementCard = requirementBytes.toString("utf8").trim();
-  if (requirementCard.length < 1 || requirementCard.length > 100) fail("EVO_REQUIREMENT_INVALID", "requirement card must contain 1..100 characters without truncation");
-  const styleBytes = await regularBytes(runRoot, "inputs/style-reference.txt", "style-reference.txt");
-  const styleReference = styleBytes.toString("utf8").trim();
-  if (styleReference.length < 1 || styleReference.length > 200) fail("EVO_REQUIREMENT_INVALID", "style reference must contain 1..200 characters without truncation");
+  const completeRequirementCard = requirementBytes.toString("utf8").trim();
+  if (unicodeLength(completeRequirementCard) < 1) fail("EVO_REQUIREMENT_INVALID", "complete requirement card is empty");
+  const explicitRequirementTitle = options.requirementTitle?.trim();
+  if (options.requirementTitle !== undefined && explicitRequirementTitle === "") {
+    fail("EVO_REQUIREMENT_TITLE_INVALID", "explicit requirement title is empty");
+  }
+  const requirementCard = explicitRequirementTitle ?? completeRequirementCard;
+  if (unicodeLength(requirementCard) > 100) {
+    fail(
+      "EVO_REQUIREMENT_TITLE_REQUIRED",
+      "complete requirement card exceeds 100 Unicode code points; pass --requirement-title with an exact non-empty source-card line"
+    );
+  }
+  if (explicitRequirementTitle !== undefined) {
+    const sourceLines = completeRequirementCard.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
+    if (!sourceLines.includes(explicitRequirementTitle)) {
+      fail("EVO_REQUIREMENT_TITLE_INVALID", "explicit requirement title must exactly match a non-empty line in the committed requirement card");
+    }
+  }
+  const explicitStyleReference = options.styleReference?.trim();
+  if (options.styleReference !== undefined && explicitStyleReference === "") {
+    fail("EVO_STYLE_SOURCE_INVALID", "explicit style reference is empty");
+  }
+  let styleBytes: Buffer;
+  let styleReferenceSource: "EVOFORGE_SOURCE_LOCK" | "EXPLICIT_CONVERTER_INPUT";
+  if (sourceLock.style_reference === undefined) {
+    if (explicitStyleReference === undefined) {
+      fail("EVO_STYLE_SOURCE_REQUIRED", "source-lock has no style reference; pass --style-reference from a real named source or keep conversion fail-closed");
+    }
+    styleBytes = Buffer.from(`${explicitStyleReference}\n`, "utf8");
+    styleReferenceSource = "EXPLICIT_CONVERTER_INPUT";
+  } else {
+    const styleRecord = record(sourceLock.style_reference, "source-lock style_reference");
+    styleBytes = await regularBytes(runRoot, "inputs/style-reference.txt", "style-reference.txt");
+    if (sha256Bytes(styleBytes) !== hash(styleRecord.sha256, "style-reference sha256") || styleRecord.byte_length !== styleBytes.length || styleRecord.utf8 !== styleBytes.toString("utf8")) {
+      fail("EVO_STYLE_SOURCE_UNCOMMITTED", "style reference does not match source-lock bytes");
+    }
+    styleReferenceSource = "EVOFORGE_SOURCE_LOCK";
+  }
+  const committedStyleReference = committedText(styleBytes, "style reference", 200);
+  if (explicitStyleReference !== undefined && styleReferenceSource === "EVOFORGE_SOURCE_LOCK" && explicitStyleReference !== committedStyleReference) {
+    fail("EVO_STYLE_SOURCE_INVALID", "explicit style reference contradicts the EvoForge source-lock value");
+  }
+  const styleReference = explicitStyleReference ?? committedStyleReference;
   const requirementHash = computeRequirementHash({ requirementText: requirementCard, styleText: styleReference });
+  const inputProjectionBytes = Buffer.from(`${JSON.stringify({
+    schemaVersion: "forgeproof.recorded-input-projection.v1",
+    completeRequirementCard: {
+      relativePath: "artifacts/evoforge/source-inputs/requirement-card.txt",
+      sha256: sha256Bytes(requirementBytes),
+      byteLength: requirementBytes.length
+    },
+    manifestRequirementCard: requirementCard,
+    requirementTitleSource: explicitRequirementTitle === undefined ? "COMPLETE_CARD" : "EXPLICIT_MATCHED_SOURCE_LINE",
+    styleReference: {
+      relativePath: "artifacts/evoforge/source-inputs/style-reference.txt",
+      sha256: sha256Bytes(styleBytes),
+      byteLength: styleBytes.length,
+      source: styleReferenceSource
+    },
+    requirementHash
+  }, null, 2)}\n`, "utf8");
 
   const evidenceInput = array(completion.evidence, "completion.evidence");
   const sourceEvidence: SourceEvidence[] = [];
@@ -750,6 +822,27 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
       await writeArtifact(runOutput, target, item.bytes);
       append({ eventId, runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "COMPLETION_SOURCE_COMMIT", actor: "PROJECTOR", round: finalRound, artifactHash: sha256Bytes(item.bytes), artifactId: id, references: [], createdAt: longRun.endedAt });
       pushArtifact({ artifactId: id, kind: item.kind, relativePath: target, mediaType: item.name.endsWith(".jsonl") ? "application/x-ndjson" : "application/json", byteSize: item.bytes.length, sha256: sha256Bytes(item.bytes), createdAt: longRun.endedAt, producer: "PROJECTOR", round: finalRound, sourceEventId: eventId });
+    }
+    const inputSourceFiles = [
+      { id: "source-input-requirement-card", name: "requirement-card.txt", bytes: requirementBytes, mediaType: "text/plain; charset=utf-8", references: [] as string[] },
+      { id: "source-input-style-reference", name: "style-reference.txt", bytes: styleBytes, mediaType: "text/plain; charset=utf-8", references: [] as string[] },
+      { id: "source-input-lock", name: "source-lock.json", bytes: sourceLockBytes, mediaType: "application/json", references: [] as string[] },
+      {
+        id: "recorded-input-projection",
+        name: "recorded-input-projection.json",
+        bytes: inputProjectionBytes,
+        mediaType: "application/json",
+        references: ["source-input-requirement-card", "source-input-style-reference", "source-input-lock"]
+      }
+    ];
+    for (const item of inputSourceFiles) {
+      const eventId = `${item.id}-event`;
+      const target = item.id === "recorded-input-projection"
+        ? "artifacts/forgeproof/recorded-input-projection.json"
+        : `artifacts/evoforge/source-inputs/${item.name}`;
+      await writeArtifact(runOutput, target, item.bytes);
+      append({ eventId, runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "SOURCE_INPUT_COMMIT", actor: "PROJECTOR", round: finalRound, artifactHash: sha256Bytes(item.bytes), artifactId: item.id, references: item.references, createdAt: longRun.endedAt });
+      pushArtifact({ artifactId: item.id, kind: "REPORT", relativePath: target, mediaType: item.mediaType, byteSize: item.bytes.length, sha256: sha256Bytes(item.bytes), createdAt: longRun.endedAt, producer: "PROJECTOR", round: finalRound, sourceEventId: eventId });
     }
     append({ eventId: "normalized-long-run-termination", runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "LONG_RUN_TERMINATION", actor: "CONTROLLER", round: finalRound, artifactHash: ZERO_HASH, references: [], createdAt: longRun.endedAt });
 

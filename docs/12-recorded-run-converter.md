@@ -8,15 +8,24 @@ node --import tsx packages/evo-adapter/src/recorded-bundle-cli.ts `
   --evo-run-root E:\path\to\evoforge-run `
   --output-root E:\path\to\forgeproof-recorded-bundle `
   --evoforge-revision 40_CHAR_COMPLETION_SHA `
-  --forgeproof-revision 40_CHAR_FORGEPROOF_SHA
+  --forgeproof-revision 40_CHAR_FORGEPROOF_SHA `
+  --requirement-title "EXACT SOURCE CARD TITLE LINE" `
+  --style-reference "REAL SOURCE STYLE REFERENCE"
 ```
 
 The EvoForge run root must contain all of the following before conversion starts:
 
 - `completion-result.json`, `completion/events.jsonl`, its external commitment, and
   every byte-backed completion artifact;
-- `inputs/requirement-card.txt` (1..100 characters) and
-  `inputs/style-reference.txt` (1..200 characters), preserved without truncation;
+- `inputs/requirement-card.txt`, preserved in full without truncation and committed by
+  `completion/artifacts/source-lock.json`. When it exceeds 100 Unicode code points,
+  `--requirement-title` is required and must exactly match a non-empty line in that
+  committed card;
+- a 1..200 Unicode-code-point style reference. The preferred source is
+  `inputs/style-reference.txt` committed by `source-lock.style_reference`. If EvoForge
+  did not capture one, conversion remains fail-closed unless the operator supplies a
+  real, named source value through `--style-reference`. This value is recorded as
+  `EXPLICIT_CONVERTER_INPUT`; it does not claim that EvoForge consumed it at runtime;
 - a terminal, sealed long-run directory with metadata, raw events, raw metrics,
   checkpoint, and report. Production `ACTUAL` input must span at least 60 minutes;
 - for `ACCEPT`, a TerminalRecord whose final HTML, final render, final verification,
@@ -42,7 +51,12 @@ $env:FORGEPROOF_RECORDED_BUNDLE_ROOT='E:\path\to\forgeproof-recorded-bundle'
 $env:FORGEPROOF_RECORDED_BUNDLE_SHA256='64_CHAR_SHA256_FROM_CLI'
 ```
 
-The converter deliberately rejects a run when source evidence cannot populate the
-frozen ForgeProof contract. It never truncates a requirement, invents a style, fills
-missing cost/recovery facts, promotes fixture data, or treats a stale final HTML
-reference as the repaired candidate.
+The complete card bytes, style bytes, EvoForge source lock, and a projection record are
+copied into the run and committed as Manifest artifacts/events. The short Manifest
+card is therefore display metadata, while the complete source remains independently
+hash-verifiable. Candidate HTML or screenshots are never accepted as style provenance.
+
+The converter deliberately rejects a run when source evidence or explicit inputs
+cannot populate the frozen ForgeProof contract. It never truncates a requirement,
+silently invents a style, fills missing cost/recovery facts, promotes fixture data, or
+treats a stale final HTML reference as the repaired candidate.
