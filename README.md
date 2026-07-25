@@ -33,10 +33,10 @@ flowchart LR
 
 - EvoForge 开发基线仍为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；2026-07-25 最新观察到的候选提交为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。该提交自己的 README 仍标记 `Candidate`，只实现 8/12 状态，`ACCEPT` 不可表示且 11 个浏览器 Gate 为 `UNAVAILABLE`，因此不是完成 SHA。
 - 候选提交增加了一次真实 `step-explore` 录屏关键帧验证摘要，但原始 `evidence/` 被排除且当前 checkout 中不存在，无法由 ForgeProof 重算。真实三轮、ACCEPT、素材重画、完整代码修复和 60 分钟长跑继续保持 `UNPROVEN`。
-- ForgeProof 当前进入 Phase A：使用明确标记的 `OFFLINE_FIXTURE` 实现 Manifest、Validator、BPP Projector、统一 Shell、outbox 和测试。
+- ForgeProof Phase A 已实现：使用永久标记的 `OFFLINE_FIXTURE` 打通 Manifest、Validator、BPP Projector、持久 journal/outbox、统一 Shell、Demo reset 和正式 Runtime Playwright E2E。这些证据只证明融合基础可运行，不代表真实比赛 Run。
 - EvoForge 状态链完成并固定真实 SHA 后进入 Phase B：只新增 `LiveEvoRunSource` 和真实事件映射，不重写 Phase A 模块。
 - BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，融合方案只复用可靠的 `http_json_metric_v1`，不虚构 BPP 浏览器执行能力。
-- “最多 500 个逻辑 Agent”是编排上限。只有完成压力测试并保留报告后，才能宣称实际达到 500 并发。
+- “500 Agent”只表示编排上限。当前可复算压测是 500 个逻辑任务、单进程实测峰值 12、0 Provider 请求、0 模型调用；真实模型并发仍为 `NOT_RUN`。
 - 团队经历、青少年真实使用、反馈原话和官方双赛道资格必须来自真实材料，不能由模型生成。
 
 ## 文档导航
@@ -61,12 +61,25 @@ flowchart LR
 - [`task-envelope.v1.schema.json`](schemas/task-envelope.v1.schema.json)：Codex/Claude CLI 任务树的任务信封。
 - [`examples/`](examples/)：明确标注为 `OFFLINE_FIXTURE` 的结构样例，不作为比赛证据。
 
-验证规范文件：
+一键命令：
 
 ```powershell
-npm install
-npm test
+npm run forgeproof:install
+npm run forgeproof:verify
+npm run forgeproof:reset
+npm run forgeproof:dev
+npm run forgeproof:demo
 ```
+
+Phase A 独立验证：
+
+```powershell
+npm test
+npm run test:e2e
+npm run ci:clean-clone
+```
+
+浏览器证据位于 [`tests/e2e/evidence/non-competition/`](tests/e2e/evidence/non-competition/)，机器可读验收状态位于 [`evidence/index.json`](evidence/index.json)。两者都固定为 Phase A `OFFLINE_FIXTURE`，不作为真实三轮、长跑或赛道通过证据。
 
 ## 推荐仓库策略
 
