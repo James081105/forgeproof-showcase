@@ -8,3 +8,4 @@
 .gitignore text eol=lf
 .gitattributes text eol=lf
 .env.example text eol=lf
+fixtures/offline/run-fixture-core/artifacts/** text eol=lf

@@ -10,7 +10,12 @@
     "test:unit": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "validate": "npm run typecheck && npm test",
-    "verify": "npm run validate"
+    "verify": "npm run validate",
+    "forgeproof:install": "node scripts/forgeproof-install.mjs",
+    "forgeproof:verify": "npm run typecheck && npm test && npm audit --audit-level=high && node scripts/secret-scan.mjs",
+    "forgeproof:reset": "node --import tsx services/runtime/src/cli.ts reset",
+    "forgeproof:dev": "node --import tsx services/runtime/src/cli.ts dev",
+    "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo"
   },
   "engines": {
     "node": ">=24"
