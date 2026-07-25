@@ -635,6 +635,14 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
     if (used[dimension] !== value) fail("EVO_BUDGET_INVALID", `budget used.${dimension} does not recompute`);
   }
   if (budget.ledger_head_hash !== (ledger.at(-1) as JsonRecord | undefined)?.sha256) fail("EVO_BUDGET_INVALID", "budget ledger head does not recompute");
+  const completionSourceFiles = await Promise.all([
+    Promise.resolve({ name: "completion-result.json", bytes: completionBytes, kind: "REPORT" as const }),
+    Promise.resolve({ name: "events.jsonl", bytes: persistedEventBytes, kind: "LOG" as const }),
+    regularBytes(completionRoot, "events.commitment.json", "completion events.commitment.json")
+      .then((bytes) => ({ name: "events.commitment.json", bytes, kind: "REPORT" as const })),
+    regularBytes(completionRoot, "run-metadata.json", "completion run-metadata.json")
+      .then((bytes) => ({ name: "run-metadata.json", bytes, kind: "REPORT" as const }))
+  ]);
 
   const staging = `${outputRoot}.tmp-${process.pid}-${Date.now()}`;
   const runOutput = join(staging, "runs", runId);
@@ -733,6 +741,14 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
       const target = `artifacts/evoforge/long-run/${item.name}`;
       await writeArtifact(runOutput, target, item.bytes);
       append({ eventId, runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "LONG_RUN_EVIDENCE_COMMIT", actor: "PROJECTOR", round: finalRound, artifactHash: sha256Bytes(item.bytes), artifactId: id, references: [], createdAt: longRun.endedAt });
+      pushArtifact({ artifactId: id, kind: item.kind, relativePath: target, mediaType: item.name.endsWith(".jsonl") ? "application/x-ndjson" : "application/json", byteSize: item.bytes.length, sha256: sha256Bytes(item.bytes), createdAt: longRun.endedAt, producer: "PROJECTOR", round: finalRound, sourceEventId: eventId });
+    }
+    for (const item of completionSourceFiles) {
+      const id = `completion-source-${item.name.replace(/[^A-Za-z0-9]+/gu, "-")}`;
+      const eventId = `${id}-event`;
+      const target = `artifacts/evoforge/completion-source/${item.name}`;
+      await writeArtifact(runOutput, target, item.bytes);
+      append({ eventId, runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "COMPLETION_SOURCE_COMMIT", actor: "PROJECTOR", round: finalRound, artifactHash: sha256Bytes(item.bytes), artifactId: id, references: [], createdAt: longRun.endedAt });
       pushArtifact({ artifactId: id, kind: item.kind, relativePath: target, mediaType: item.name.endsWith(".jsonl") ? "application/x-ndjson" : "application/json", byteSize: item.bytes.length, sha256: sha256Bytes(item.bytes), createdAt: longRun.endedAt, producer: "PROJECTOR", round: finalRound, sourceEventId: eventId });
     }
     append({ eventId: "normalized-long-run-termination", runId, state: finalState as "ACCEPT" | "ESCALATE", eventType: "LONG_RUN_TERMINATION", actor: "CONTROLLER", round: finalRound, artifactHash: ZERO_HASH, references: [], createdAt: longRun.endedAt });

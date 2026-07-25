@@ -206,6 +206,12 @@ async function makeSourceFixture(base: string): Promise<FixtureResult> {
   const commitment = { headHash: sourceEvents.at(-1)!.event_hash, eventCount: sourceEvents.length };
   await write(completionRoot, "events.jsonl", `${sourceEvents.map((event) => JSON.stringify(event)).join("\n")}\n`);
   await writeJson(completionRoot, "events.commitment.json", commitment);
+  await writeJson(completionRoot, "run-metadata.json", {
+    run_id: RUN_ID,
+    evidence_mode: "TEST_FIXTURE",
+    event_log_ref: "events.jsonl",
+    commitment_ref: "events.commitment.json"
+  });
 
   const completion: Json = {
     runId: RUN_ID,
