@@ -20,6 +20,8 @@ export interface ForgeProofRuntimeOptions {
   port?: number;
   bppUrl?: string;
   bppTeamToken?: string;
+  projectionTargetBaseUrl?: string;
+  bppTargetProfileKey?: string;
   runSource?: RunSourceKind;
   sourceLockPath?: string;
   recordedBundleRoot?: string;
@@ -36,6 +38,8 @@ export interface ResolvedForgeProofRuntimeOptions {
   port: number;
   bppUrl?: string;
   bppTeamToken?: string;
+  projectionTargetBaseUrl?: string;
+  bppTargetProfileKey?: string;
   runSource: RunSourceKind;
   sourceLockPath: string;
   recorded?: RecordedRunSourceConfig;
@@ -109,6 +113,33 @@ export function resolveRuntimeOptions(
   }
 
   const runSource = resolveRunSourceKind(options, environment);
+  const projectionTargetBaseUrl =
+    options.projectionTargetBaseUrl ?? environment.FORGEPROOF_PROJECTION_TARGET_BASE_URL;
+  const bppTargetProfileKey = options.bppTargetProfileKey ?? environment.BPP_TARGET_PROFILE_KEY;
+  if ((projectionTargetBaseUrl && !bppTargetProfileKey) || (!projectionTargetBaseUrl && bppTargetProfileKey)) {
+    throw new TypeError(
+      "FORGEPROOF_PROJECTION_TARGET_BASE_URL and BPP_TARGET_PROFILE_KEY must be configured together"
+    );
+  }
+  if (projectionTargetBaseUrl) {
+    let target: URL;
+    try {
+      target = new URL(projectionTargetBaseUrl);
+    } catch {
+      throw new TypeError("FORGEPROOF_PROJECTION_TARGET_BASE_URL must be an HTTP(S) URL");
+    }
+    if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
+      throw new TypeError("FORGEPROOF_PROJECTION_TARGET_BASE_URL must be an HTTP(S) URL without credentials");
+    }
+  }
+  if (bppTargetProfileKey && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(bppTargetProfileKey)) {
+    throw new TypeError("BPP_TARGET_PROFILE_KEY is invalid");
+  }
+  if (runSource === "recorded" && bppUrl && (!projectionTargetBaseUrl || !bppTargetProfileKey)) {
+    throw new TypeError(
+      "recorded BPP projection requires FORGEPROOF_PROJECTION_TARGET_BASE_URL and BPP_TARGET_PROFILE_KEY"
+    );
+  }
   const sourceLockPath = resolve(
     options.sourceLockPath ?? environment.FORGEPROOF_SOURCE_LOCK ?? join(repoRoot, "SOURCE_LOCK.json")
   );
@@ -123,6 +154,9 @@ export function resolveRuntimeOptions(
     runSource,
     sourceLockPath,
     ...(bppUrl && bppTeamToken ? { bppUrl, bppTeamToken } : {}),
+    ...(projectionTargetBaseUrl && bppTargetProfileKey
+      ? { projectionTargetBaseUrl, bppTargetProfileKey }
+      : {}),
     ...(runSource === "recorded" ? { recorded: resolveRecorded(options, environment) } : {})
   };
 }

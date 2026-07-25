@@ -506,7 +506,25 @@ export function createGatewayHandler(
       throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed");
     }
     const { manifest, proof } = await evidenceFor(reference.runId);
-    if (manifest.mode !== "OFFLINE_FIXTURE" || proof.sourceMode !== "OFFLINE_FIXTURE") {
+    if (manifest.mode === "OFFLINE_FIXTURE" && proof.sourceMode === "OFFLINE_FIXTURE") {
+      sendJson(response, 200, {
+        data: {
+          slug,
+          ...resultView(manifest, proof, null)
+        }
+      });
+      return;
+    }
+    if (
+      manifest.mode !== "RECORDED_ACTUAL_RUN" || proof.sourceMode !== "RECORDED_ACTUAL_RUN" ||
+      manifest.status !== "ACCEPT" || !proofCanPublish(proof) || !dependencies.projection.getPassport
+    ) {
+      throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed", {
+        runId: reference.runId
+      });
+    }
+    const passport = publicPassport(await dependencies.projection.getPassport(reference.runId));
+    if (!passport || passport.slug !== slug) {
       throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed", {
         runId: reference.runId
       });
@@ -514,7 +532,7 @@ export function createGatewayHandler(
     sendJson(response, 200, {
       data: {
         slug,
-        ...resultView(manifest, proof, null)
+        ...resultView(manifest, proof, passport)
       }
     });
   }

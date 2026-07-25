@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import {
   BPP_TARGET_TYPES,
   OFFLINE_FIXTURE,
+  RECORDED_ACTUAL_RUN,
+  type BppProjectionSourceMode,
   type BppTargetType,
   type JsonValue,
 } from "./types.ts";
@@ -94,7 +96,7 @@ export function projectionKey(
 export function projectionRequestHash(input: {
   runId: string;
   manifestHash: string;
-  sourceMode: typeof OFFLINE_FIXTURE;
+  sourceMode: BppProjectionSourceMode;
   targetType: BppTargetType;
   logicalKey: string;
   payload: JsonValue;
@@ -126,7 +128,10 @@ export function assertTargetType(value: unknown): asserts value is BppTargetType
   }
 }
 
-export function assertSafeFixturePayload(value: JsonValue): void {
+export function assertSafeProjectionPayload(
+  value: JsonValue,
+  sourceMode: BppProjectionSourceMode,
+): void {
   const visit = (item: JsonValue, path: string): void => {
     if (Array.isArray(item)) {
       item.forEach((child, index) => visit(child, `${path}[${index}]`));
@@ -139,17 +144,30 @@ export function assertSafeFixturePayload(value: JsonValue): void {
       if (SECRET_KEYS.has(normalized)) {
         throw new TypeError(`${path}.${key} is a forbidden secret-bearing field`);
       }
-      if (MODE_KEYS.has(normalized) && child !== OFFLINE_FIXTURE) {
-        throw new TypeError(`${path}.${key} must be ${OFFLINE_FIXTURE}`);
+      if (MODE_KEYS.has(normalized) && child !== sourceMode) {
+        throw new TypeError(`${path}.${key} must be ${sourceMode}`);
       }
-      if (DATA_MODE_KEYS.has(normalized) && child !== "SYNTHETIC") {
-        throw new TypeError(`${path}.${key} must be SYNTHETIC for ${OFFLINE_FIXTURE}`);
+      if (DATA_MODE_KEYS.has(normalized)) {
+        const expected = sourceMode === OFFLINE_FIXTURE ? "SYNTHETIC" : "DEIDENTIFIED";
+        if (child !== expected) {
+          throw new TypeError(`${path}.${key} must be ${expected} for ${sourceMode}`);
+        }
       }
       visit(child, `${path}.${key}`);
     }
   };
 
   visit(value, "$payload");
+}
+
+export function assertSafeFixturePayload(value: JsonValue): void {
+  assertSafeProjectionPayload(value, OFFLINE_FIXTURE);
+}
+
+export function assertBppProjectionSourceMode(value: unknown): asserts value is BppProjectionSourceMode {
+  if (value !== OFFLINE_FIXTURE && value !== RECORDED_ACTUAL_RUN) {
+    throw new TypeError(`unsupported BPP projection source mode: ${String(value)}`);
+  }
 }
 
 export function isHex64(value: unknown): value is string {

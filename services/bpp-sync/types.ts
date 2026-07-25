@@ -1,4 +1,8 @@
 export const OFFLINE_FIXTURE = "OFFLINE_FIXTURE" as const;
+export const RECORDED_ACTUAL_RUN = "RECORDED_ACTUAL_RUN" as const;
+export const BPP_PROJECTION_SOURCE_MODES = [OFFLINE_FIXTURE, RECORDED_ACTUAL_RUN] as const;
+
+export type BppProjectionSourceMode = (typeof BPP_PROJECTION_SOURCE_MODES)[number];
 
 export const BPP_TARGET_TYPES = [
   "PROJECT",
@@ -61,7 +65,7 @@ export interface BppProjectionRequest {
   requestHash: string;
   runId: string;
   manifestHash: string;
-  sourceMode: typeof OFFLINE_FIXTURE;
+  sourceMode: BppProjectionSourceMode;
   targetType: BppTargetType;
   logicalKey: string;
   payload: JsonValue;
@@ -98,7 +102,7 @@ export interface ProjectionJournalEntry {
   sequence: number;
   runId: string;
   manifestHash: string;
-  sourceMode: typeof OFFLINE_FIXTURE;
+  sourceMode: BppProjectionSourceMode;
   targetType: BppTargetType;
   logicalKey: string;
   payload: JsonValue;
@@ -114,7 +118,7 @@ export interface ProjectionJournalEntry {
 
 export interface ProjectionJournalDocument {
   schemaVersion: "forgeproof.bpp-projection-journal.v1";
-  sourceMode: typeof OFFLINE_FIXTURE;
+  sourceMode: BppProjectionSourceMode;
   revision: number;
   outbox: Record<string, ProjectionJournalEntry>;
 }
@@ -134,7 +138,7 @@ export type ProofSyncStatus =
 export interface ProjectionResult {
   runId: string;
   manifestHash: string;
-  sourceMode: typeof OFFLINE_FIXTURE;
+  sourceMode: BppProjectionSourceMode;
   syncStatus: ProofSyncStatus;
   entries: ProjectionJournalEntry[];
 }

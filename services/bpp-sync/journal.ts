@@ -5,7 +5,8 @@ import {
   assertLogicalKey,
   assertManifestHash,
   assertRunId,
-  assertSafeFixturePayload,
+  assertBppProjectionSourceMode,
+  assertSafeProjectionPayload,
   assertTargetType,
   cloneJson,
   isHex64,
@@ -17,6 +18,7 @@ import {
   OFFLINE_FIXTURE,
   PROJECTION_STATES,
   type BppRemoteReference,
+  type BppProjectionSourceMode,
   type ProjectionIntent,
   type ProjectionJournalDocument,
   type ProjectionJournalEntry,
@@ -39,19 +41,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function assertRemoteReference(value: unknown): asserts value is BppRemoteReference {
+function assertRemoteReference(
+  value: unknown,
+  sourceMode: BppProjectionSourceMode,
+): asserts value is BppRemoteReference {
   if (!isRecord(value) || typeof value.remoteId !== "string" || value.remoteId.length === 0) {
     throw new Error("journal contains an invalid remote reference");
   }
   if (value.publicSlug !== undefined && (typeof value.publicSlug !== "string" || value.publicSlug.length === 0)) {
     throw new Error("journal contains an invalid public slug");
   }
-  if (value.digest !== undefined && !isHex64(value.digest)) {
+  if (
+    value.digest !== undefined &&
+    !isHex64(value.digest) &&
+    !(typeof value.digest === "string" && /^sha256:[a-f0-9]{64}$/u.test(value.digest))
+  ) {
     throw new Error("journal contains an invalid remote digest");
   }
   if (value.bindings !== undefined) {
     if (!isRecord(value.bindings)) throw new Error("journal contains invalid remote bindings");
-    assertSafeFixturePayload(value.bindings as Record<string, string>);
+    assertSafeProjectionPayload(value.bindings as Record<string, string>, sourceMode);
     for (const [key, binding] of Object.entries(value.bindings)) {
       if (key.length === 0 || typeof binding !== "string" || binding.length === 0) {
         throw new Error("journal contains invalid remote bindings");
@@ -98,13 +107,17 @@ function assertTransitionHistory(value: unknown, state: ProjectionState, key: st
   if (prior !== state) throw new Error(`journal entry ${key} history does not match its state`);
 }
 
-function assertJournalEntry(key: string, value: unknown): asserts value is ProjectionJournalEntry {
+function assertJournalEntry(
+  key: string,
+  value: unknown,
+  sourceMode: BppProjectionSourceMode,
+): asserts value is ProjectionJournalEntry {
   if (!isRecord(value)) throw new Error(`journal entry ${key} is not an object`);
   assertRunId(value.runId);
   assertManifestHash(value.manifestHash);
   assertTargetType(value.targetType);
   assertLogicalKey(value.logicalKey);
-  if (value.sourceMode !== OFFLINE_FIXTURE) throw new Error(`journal entry ${key} is not OFFLINE_FIXTURE`);
+  if (value.sourceMode !== sourceMode) throw new Error(`journal entry ${key} is not ${sourceMode}`);
   if (value.projectionKey !== key || value.projectionKey !== projectionKey(value.runId, value.manifestHash, value.targetType, value.logicalKey)) {
     throw new Error(`journal entry ${key} has an invalid projection key`);
   }
@@ -114,11 +127,11 @@ function assertJournalEntry(key: string, value: unknown): asserts value is Proje
   if (!Number.isInteger(value.attempts) || (value.attempts as number) < 0) throw new Error(`journal entry ${key} has invalid attempts`);
 
   const payload = cloneJson(value.payload);
-  assertSafeFixturePayload(payload);
+  assertSafeProjectionPayload(payload, sourceMode);
   const expectedRequestHash = projectionRequestHash({
     runId: value.runId,
     manifestHash: value.manifestHash,
-    sourceMode: OFFLINE_FIXTURE,
+    sourceMode,
     targetType: value.targetType,
     logicalKey: value.logicalKey,
     payload,
@@ -141,13 +154,13 @@ function assertJournalEntry(key: string, value: unknown): asserts value is Proje
   if ((state === "RETRYABLE" || state === "DEAD_LETTER") && value.lastFailure === undefined) {
     throw new Error(`journal entry ${key} is missing failure metadata`);
   }
-  if (state === "ACKNOWLEDGED") assertRemoteReference(value.remote);
+  if (state === "ACKNOWLEDGED") assertRemoteReference(value.remote, sourceMode);
   if (state !== "ACKNOWLEDGED" && value.remote !== undefined) {
     throw new Error(`journal entry ${key} has remote data before acknowledgement`);
   }
 }
 
-function parseJournal(raw: string): ProjectionJournalDocument {
+function parseJournal(raw: string, sourceMode: BppProjectionSourceMode): ProjectionJournalDocument {
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -157,15 +170,15 @@ function parseJournal(raw: string): ProjectionJournalDocument {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) {
     throw new Error("projection journal schema version is invalid");
   }
-  if (value.sourceMode !== OFFLINE_FIXTURE) {
-    throw new Error("projection journal must be OFFLINE_FIXTURE");
+  if (value.sourceMode !== sourceMode) {
+    throw new Error(`projection journal must be ${sourceMode}`);
   }
   if (!Number.isInteger(value.revision) || (value.revision as number) < 0 || !isRecord(value.outbox)) {
     throw new Error("projection journal metadata is invalid");
   }
   const sequences = new Set<number>();
   for (const [key, entry] of Object.entries(value.outbox)) {
-    assertJournalEntry(key, entry);
+    assertJournalEntry(key, entry, sourceMode);
     if (sequences.has(entry.sequence)) throw new Error("projection journal contains duplicate sequence numbers");
     sequences.add(entry.sequence);
   }
@@ -221,16 +234,24 @@ export class ProjectionJournal {
     this.#document = document;
   }
 
-  static async open(filePath: string): Promise<ProjectionJournal> {
+  get sourceMode(): BppProjectionSourceMode {
+    return this.#document.sourceMode;
+  }
+
+  static async open(
+    filePath: string,
+    sourceMode: BppProjectionSourceMode = OFFLINE_FIXTURE,
+  ): Promise<ProjectionJournal> {
     if (typeof filePath !== "string" || filePath.length === 0) throw new TypeError("journal file path is required");
+    assertBppProjectionSourceMode(sourceMode);
     try {
       const raw = await readFile(filePath, "utf8");
-      return new ProjectionJournal(filePath, parseJournal(raw));
+      return new ProjectionJournal(filePath, parseJournal(raw, sourceMode));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       const document: ProjectionJournalDocument = {
         schemaVersion: SCHEMA_VERSION,
-        sourceMode: OFFLINE_FIXTURE,
+        sourceMode,
         revision: 0,
         outbox: {},
       };
@@ -276,12 +297,12 @@ export class ProjectionJournal {
         assertTargetType(candidate.intent.targetType);
         assertLogicalKey(candidate.intent.logicalKey);
         const payload = cloneJson(candidate.intent.payload);
-        assertSafeFixturePayload(payload);
+        assertSafeProjectionPayload(payload, document.sourceMode);
         const key = projectionKey(candidate.runId, candidate.manifestHash, candidate.intent.targetType, candidate.intent.logicalKey);
         const requestHash = projectionRequestHash({
           runId: candidate.runId,
           manifestHash: candidate.manifestHash,
-          sourceMode: OFFLINE_FIXTURE,
+          sourceMode: document.sourceMode,
           targetType: candidate.intent.targetType,
           logicalKey: candidate.intent.logicalKey,
           payload,
@@ -306,7 +327,7 @@ export class ProjectionJournal {
           sequence: nextSequence++,
           runId: candidate.runId,
           manifestHash: candidate.manifestHash,
-          sourceMode: OFFLINE_FIXTURE,
+          sourceMode: document.sourceMode,
           targetType: candidate.intent.targetType,
           logicalKey: candidate.intent.logicalKey,
           payload,
@@ -331,7 +352,7 @@ export class ProjectionJournal {
   }
 
   async acknowledge(key: string, remote: BppRemoteReference, epochMs: number): Promise<ProjectionJournalEntry> {
-    assertRemoteReference(remote);
+    assertRemoteReference(remote, this.#document.sourceMode);
     return this.#transition(key, "SENDING", "ACKNOWLEDGED", epochMs, "REMOTE_CONFIRMED", (entry) => {
       entry.remote = structuredClone(remote);
       delete entry.nextAttemptAt;

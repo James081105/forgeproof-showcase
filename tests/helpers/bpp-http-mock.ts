@@ -371,6 +371,8 @@ function dispatch(
       const claim = store.state.claims.find((candidate) => candidate.id === route.parameter);
       if (!claim) throw new Error("claim not found");
       claim.compiledAt = "2026-07-25T00:00:01.000Z";
+      claim.verificationStatus = "VERIFIED";
+      claim.publishStatus = "READY";
       return claim;
     }
     case "SNAPSHOT": {
@@ -378,7 +380,7 @@ function dispatch(
         ...value,
         id: nextId("snapshot", store.snapshots),
         publicSlug: "forgeproof-http-e2e",
-        digest: "d".repeat(64),
+        digest: `sha256:${"d".repeat(64)}`,
       };
       store.snapshots.push(entity);
       return entity;

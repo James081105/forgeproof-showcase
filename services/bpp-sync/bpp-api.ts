@@ -1,6 +1,14 @@
 import { sha256 } from "./canonical.ts";
 import { BppClientFailure } from "./retry.ts";
-import type { BppProjectionRequest, BppRemoteReference, BppTargetType, JsonValue } from "./types.ts";
+import {
+  OFFLINE_FIXTURE,
+  RECORDED_ACTUAL_RUN,
+  type BppProjectionRequest,
+  type BppProjectionSourceMode,
+  type BppRemoteReference,
+  type BppTargetType,
+  type JsonValue,
+} from "./types.ts";
 
 export const BPP_ROUTES = {
   PROJECT: ["POST", "/api/projects"],
@@ -36,7 +44,7 @@ export interface BppProjectBody {
   clientAlias: string;
   repositoryUrl?: string | null;
   deploymentUrl?: string | null;
-  dataMode: "SYNTHETIC";
+  dataMode: "SYNTHETIC" | "DEIDENTIFIED";
 }
 
 export interface BppCriterionBody {
@@ -197,7 +205,12 @@ export function resolveAndValidateBppBody<T extends BppTargetType>(targetType: T
     case "PROJECT":
       exactKeys(resolved, ["title", "problem", "affectedUser", "clientAlias", "dataMode"], ["repositoryUrl", "deploymentUrl"]);
       for (const key of ["title", "problem", "affectedUser", "clientAlias"]) stringField(resolved, key);
-      if (resolved.dataMode !== "SYNTHETIC") throw new BppClientFailure("BPP_FIXTURE_PROJECT_MUST_BE_SYNTHETIC", "PERMANENT");
+      if (context.sourceMode === OFFLINE_FIXTURE && resolved.dataMode !== "SYNTHETIC") {
+        throw new BppClientFailure("BPP_FIXTURE_PROJECT_MUST_BE_SYNTHETIC", "PERMANENT");
+      }
+      if (context.sourceMode === RECORDED_ACTUAL_RUN && resolved.dataMode !== "DEIDENTIFIED") {
+        throw new BppClientFailure("BPP_RECORDED_PROJECT_MUST_BE_DEIDENTIFIED", "PERMANENT");
+      }
       for (const key of ["repositoryUrl", "deploymentUrl"]) if (resolved[key] !== undefined && resolved[key] !== null && typeof resolved[key] !== "string") throw new BppClientFailure("BPP_PROJECT_URL_INVALID", "PERMANENT");
       break;
     case "CONTRACT":
@@ -229,7 +242,30 @@ export function resolveAndValidateBppBody<T extends BppTargetType>(targetType: T
       break;
     case "BUILD":
       exactKeys(resolved, ["projectId", "source", "repositoryUrl", "commitSha", "deploymentUrl"]); for (const key of ["projectId", "repositoryUrl", "commitSha", "deploymentUrl"]) stringField(resolved, key);
-      if (resolved.source !== "FROZEN_SEED") throw new BppClientFailure("BPP_FIXTURE_BUILD_MUST_BE_FROZEN_SEED", "PERMANENT");
+      if (context.sourceMode === OFFLINE_FIXTURE && resolved.source !== "FROZEN_SEED") {
+        throw new BppClientFailure("BPP_FIXTURE_BUILD_MUST_BE_FROZEN_SEED", "PERMANENT");
+      }
+      if (context.sourceMode === RECORDED_ACTUAL_RUN) {
+        if (resolved.source !== "GITHUB") {
+          throw new BppClientFailure("BPP_RECORDED_BUILD_MUST_BE_GITHUB", "PERMANENT");
+        }
+        let repositoryUrl: URL;
+        try {
+          repositoryUrl = new URL(resolved.repositoryUrl as string);
+        } catch {
+          throw new BppClientFailure("BPP_RECORDED_BUILD_REPOSITORY_INVALID", "PERMANENT");
+        }
+        if (
+          repositoryUrl.protocol !== "https:" ||
+          repositoryUrl.hostname !== "github.com" ||
+          !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/u.test(repositoryUrl.pathname)
+        ) {
+          throw new BppClientFailure("BPP_RECORDED_BUILD_REPOSITORY_INVALID", "PERMANENT");
+        }
+        if (!/^[a-f0-9]{40}$/u.test(resolved.commitSha as string)) {
+          throw new BppClientFailure("BPP_RECORDED_BUILD_SHA_INVALID", "PERMANENT");
+        }
+      }
       break;
     case "EVENT":
       exactKeys(resolved, ["projectId", "type", "actorType", "text", "source", "visibility", "occurredAt", "clientRequestId"], ["buildId", "metadataJson"]); for (const key of ["projectId", "type", "actorType", "text", "source", "visibility", "occurredAt", "clientRequestId"]) stringField(resolved, key);
@@ -309,8 +345,34 @@ function standardBinding(targetType: BppTargetType, logicalKey: string): string 
   return `${targetType.toLowerCase()}.${logicalKey}.id`;
 }
 
-export function remoteReferenceFromEntity(targetType: BppTargetType, logicalKey: string, entity: BppEntity): BppRemoteReference {
+export function remoteReferenceFromEntity(
+  targetType: BppTargetType,
+  logicalKey: string,
+  entity: BppEntity,
+  sourceMode: BppProjectionSourceMode = OFFLINE_FIXTURE,
+): BppRemoteReference {
   if (typeof entity.id !== "string" || entity.id.length === 0) throw new BppClientFailure("BPP_RESPONSE_MISSING_REMOTE_ID", "PERMANENT");
+  if (sourceMode === RECORDED_ACTUAL_RUN) {
+    if (targetType === "TEST_RUN" && entity.status !== "PASS") {
+      throw new BppClientFailure("BPP_RECORDED_TEST_RUN_NOT_PASS", "PERMANENT");
+    }
+    if (targetType === "CLAIM_DECISION" && entity.humanDecision !== "ACCEPTED") {
+      throw new BppClientFailure("BPP_RECORDED_CLAIM_DECISION_NOT_ACCEPTED", "PERMANENT");
+    }
+    if (
+      targetType === "CLAIM_COMPILE" &&
+      (entity.verificationStatus !== "VERIFIED" || entity.publishStatus !== "READY")
+    ) {
+      throw new BppClientFailure("BPP_RECORDED_CLAIM_NOT_VERIFIED", "PERMANENT");
+    }
+    if (
+      targetType === "SNAPSHOT" &&
+      (typeof entity.publicSlug !== "string" || entity.publicSlug.length === 0 ||
+        typeof entity.digest !== "string" || !/^sha256:[a-f0-9]{64}$/u.test(entity.digest))
+    ) {
+      throw new BppClientFailure("BPP_RECORDED_SNAPSHOT_INVALID", "PERMANENT");
+    }
+  }
   const bindings: Record<string, string> = { [standardBinding(targetType, logicalKey)]: entity.id };
   if (targetType === "CONTRACT") {
     if (!Array.isArray(entity.criteria)) throw new BppClientFailure("BPP_CONTRACT_RESPONSE_MISSING_CRITERIA", "PERMANENT");

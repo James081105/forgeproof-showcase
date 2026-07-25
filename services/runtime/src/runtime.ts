@@ -51,6 +51,7 @@ export interface RuntimeProofStore {
 
 export interface RuntimeProjectionService extends GatewayProjectionService {
   getPassport(runId: string): Promise<PublicPassport | null>;
+  findPublicRunId?(slug: string): Promise<string | null>;
   reset(): Promise<void>;
   journalSnapshot(): Promise<{ outbox: Record<string, ProjectionJournalEntry> }>;
 }
@@ -210,12 +211,26 @@ export class ForgeProofRuntime {
     const projection = await PersistentProjectionService.open({
       stateDir: config.stateDir,
       runSource,
+      sourceLockPath: config.sourceLockPath,
+      ...(config.projectionTargetBaseUrl && config.bppTargetProfileKey
+        ? {
+            projectionTargetBaseUrl: config.projectionTargetBaseUrl,
+            bppTargetProfileKey: config.bppTargetProfileKey
+          }
+        : {}),
       ...ForgeProofRuntime.#bppOptions(config)
     });
+    const publicEvidenceSource: GatewayPublicEvidenceSource = {
+      getBySlug: async (slug) => {
+        const runId = await projection.findPublicRunId(slug);
+        return runId ? { slug, runId } : null;
+      }
+    };
     return {
       runSource,
       proofStore,
       projection,
+      publicEvidenceSource,
       resetChecks: async () => {
         const journal = await projection.journalSnapshot();
         return {

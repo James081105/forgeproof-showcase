@@ -2,7 +2,7 @@ import {
   assertLogicalKey,
   assertManifestHash,
   assertRunId,
-  assertSafeFixturePayload,
+  assertSafeProjectionPayload,
   assertTargetType,
   cloneJson,
 } from "./canonical.ts";
@@ -19,6 +19,7 @@ import {
 import {
   BPP_TARGET_TYPES,
   OFFLINE_FIXTURE,
+  type BppProjectionSourceMode,
   type BppProjectionRequest,
   type BppTargetType,
   type ProjectionBatch,
@@ -39,20 +40,21 @@ const DEFAULT_RETRY_POLICY: RetryPolicy = {
 export interface BppProjectorOptions {
   journalPath: string;
   client: BppClient;
+  sourceMode?: BppProjectionSourceMode;
   retryPolicy?: Partial<RetryPolicy>;
   clock?: () => number;
   random?: () => number;
 }
 
-function assertProofGate(batch: ProjectionBatch): void {
+function assertProofGate(batch: ProjectionBatch, sourceMode: BppProjectionSourceMode): void {
   const { proof } = batch;
   if (!proof || proof.schemaVersion !== "forgeproof.proof.v1") {
     throw new TypeError("only forgeproof.proof.v1 can be projected");
   }
   assertRunId(proof.runId);
   assertManifestHash(proof.manifestHash);
-  if (proof.sourceMode !== OFFLINE_FIXTURE) {
-    throw new TypeError(`Phase A BPP sync requires ${OFFLINE_FIXTURE}`);
+  if (proof.sourceMode !== sourceMode) {
+    throw new TypeError(`BPP projector is bound to ${sourceMode}`);
   }
   if (proof.valid !== true || !Array.isArray(proof.validationErrors) || proof.validationErrors.length !== 0) {
     throw new TypeError("invalid proof must not enter BPP projection");
@@ -62,7 +64,10 @@ function assertProofGate(batch: ProjectionBatch): void {
   }
 }
 
-function normalizeIntents(intents: readonly ProjectionIntent[]): ProjectionIntent[] {
+function normalizeIntents(
+  intents: readonly ProjectionIntent[],
+  sourceMode: BppProjectionSourceMode,
+): ProjectionIntent[] {
   let previousRank = -1;
   const identities = new Set<string>();
   const testSpecCriteria = new Set<string>();
@@ -78,7 +83,7 @@ function normalizeIntents(intents: readonly ProjectionIntent[]): ProjectionInten
     if (identities.has(identity)) throw new TypeError(`duplicate projection intent ${intent.targetType}/${intent.logicalKey}`);
     identities.add(identity);
     const payload = cloneJson(intent.payload);
-    assertSafeFixturePayload(payload);
+    assertSafeProjectionPayload(payload, sourceMode);
     if (intent.targetType === "TEST_SPEC" && payload !== null && !Array.isArray(payload) && typeof payload === "object") {
       const criterionId = payload.criterionId;
       if (typeof criterionId !== "string" || testSpecCriteria.has(criterionId)) {
@@ -93,6 +98,7 @@ function normalizeIntents(intents: readonly ProjectionIntent[]): ProjectionInten
 export class BppProjector {
   readonly journal: ProjectionJournal;
   readonly #client: BppClient;
+  readonly #sourceMode: BppProjectionSourceMode;
   readonly #retryPolicy: RetryPolicy;
   readonly #clock: () => number;
   readonly #random: () => number;
@@ -101,12 +107,14 @@ export class BppProjector {
   private constructor(options: {
     journal: ProjectionJournal;
     client: BppClient;
+    sourceMode: BppProjectionSourceMode;
     retryPolicy: RetryPolicy;
     clock: () => number;
     random: () => number;
   }) {
     this.journal = options.journal;
     this.#client = options.client;
+    this.#sourceMode = options.sourceMode;
     this.#retryPolicy = options.retryPolicy;
     this.#clock = options.clock;
     this.#random = options.random;
@@ -120,8 +128,9 @@ export class BppProjector {
     validateRetryPolicy(retryPolicy);
     const clock = options.clock ?? Date.now;
     const random = options.random ?? Math.random;
-    const journal = await ProjectionJournal.open(options.journalPath);
-    const projector = new BppProjector({ journal, client: options.client, retryPolicy, clock, random });
+    const sourceMode = options.sourceMode ?? OFFLINE_FIXTURE;
+    const journal = await ProjectionJournal.open(options.journalPath, sourceMode);
+    const projector = new BppProjector({ journal, client: options.client, sourceMode, retryPolicy, clock, random });
     const now = clock();
     await journal.recoverInterrupted(now);
     await journal.promoteDue(now);
@@ -130,8 +139,8 @@ export class BppProjector {
 
   async project(batch: ProjectionBatch): Promise<ProjectionResult> {
     return this.#serialized(async () => {
-      assertProofGate(batch);
-      const intents = normalizeIntents(batch.intents);
+      assertProofGate(batch, this.#sourceMode);
+      const intents = normalizeIntents(batch.intents, this.#sourceMode);
       const enqueued = await this.journal.enqueue(
         intents.map((intent) => ({ runId: batch.proof.runId, manifestHash: batch.proof.manifestHash, intent })),
         this.#clock(),
@@ -199,7 +208,7 @@ export class BppProjector {
       requestHash: sending.requestHash,
       runId: sending.runId,
       manifestHash: sending.manifestHash,
-      sourceMode: OFFLINE_FIXTURE,
+      sourceMode: sending.sourceMode,
       targetType: sending.targetType,
       logicalKey: sending.logicalKey,
       payload: structuredClone(sending.payload),
@@ -221,7 +230,7 @@ export class BppProjector {
         const state = await this.#client.readWorkbenchState(request);
         const reconciled = reconcileBppState(sending.targetType, body, state);
         if (reconciled) {
-          const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled);
+          const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled, sending.sourceMode);
           await this.journal.acknowledge(sending.projectionKey, remote, this.#clock());
           return "ACKNOWLEDGED";
         }
@@ -230,7 +239,7 @@ export class BppProjector {
         throw new BppClientFailure("MAX_ATTEMPTS_EXHAUSTED", "PERMANENT");
       }
       const entity = await createBppEntity(this.#client, sending.targetType, body, request);
-      const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, entity);
+      const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, entity, sending.sourceMode);
       await this.journal.acknowledge(sending.projectionKey, remote, this.#clock());
       return "ACKNOWLEDGED";
     } catch (error) {
@@ -246,7 +255,7 @@ export class BppProjector {
           const state = await this.#client.readWorkbenchState(request);
           const reconciled = reconcileBppState(sending.targetType, body, state);
           if (reconciled) {
-            const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled);
+            const remote = remoteReferenceFromEntity(sending.targetType, sending.logicalKey, reconciled, sending.sourceMode);
             await this.journal.acknowledge(sending.projectionKey, remote, this.#clock());
             return "ACKNOWLEDGED";
           }
@@ -303,7 +312,7 @@ export class BppProjector {
       : entries.every((entry) => entry.state === "ACKNOWLEDGED")
         ? "PROOF_SYNCED"
         : "PROOF_SYNC_PENDING";
-    return { runId, manifestHash, sourceMode: OFFLINE_FIXTURE, syncStatus, entries };
+    return { runId, manifestHash, sourceMode: this.#sourceMode, syncStatus, entries };
   }
 
   async #serialized<T>(operation: () => Promise<T>): Promise<T> {
