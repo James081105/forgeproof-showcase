@@ -416,7 +416,7 @@ async function waitForDelayOrClose(response: ServerResponse, delayMs: number): P
   });
 }
 
-export async function startBppHttpMock(teamToken = "fixture_team_token"): Promise<BppHttpMock> {
+export async function startBppHttpMock(teamToken = "fixture_team_credential"): Promise<BppHttpMock> {
   const requests: BppHttpRequestRecord[] = [];
   const responses: BppHttpResponseRecord[] = [];
   const faults: FaultPlan[] = [];

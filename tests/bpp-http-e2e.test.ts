@@ -19,7 +19,7 @@ import {
 } from "./helpers/bpp-http-mock.ts";
 
 const BASE_TIME = Date.parse("2026-07-25T00:00:00.000Z");
-const TEAM_TOKEN = "fixture_http_team_token";
+const TEAM_TOKEN = "fixture_team_credential";
 
 async function tempJournal(t: TestContext): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "forgeproof-bpp-http-e2e-"));
