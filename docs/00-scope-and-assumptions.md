@@ -2,26 +2,38 @@
 
 ## 1. 本仓库解决什么
 
-本仓库定义如何把两个已经完成的系统融合为一个参赛产品：
+本仓库定义如何把一个仍在开发状态链的 EvoForge 和一个冻结的 Build Passport Pro 融合为一个参赛产品：
 
-- EvoForge 是运行事实源，负责写、画、验、修以及 12 状态控制。
+- EvoForge 将成为运行事实源，负责写、画、验、修以及 12 状态控制；当前完成度不能支撑真实比赛 Claim。
 - Build Passport Pro 是 Proof Compiler，负责冻结需求、绑定版本、执行结构化 ProofRun、编译 Claim 和发布可核查 Snapshot。
 - ForgeProof 新增的只有统一入口、Manifest、Projector、服务端同步、统一结果页、测试与启动层。
 
 不在融合阶段重写 Agent、浏览器运行器、Claim Compiler、数据库领域层或两个项目的核心目标。
 
-## 2. 权威规划前提
+## 2. 当前事实与两阶段实施
 
-项目负责人要求本方案按以下完成态设计：
+当前事实：
 
-1. EvoForge 的 12 个状态都已实现。
-2. 写、画、验、修均可真实运行。
-3. 独立多模态 Verify、Playwright 交互验证和自动修复路由可用。
-4. 至少连续三轮且轮间零人工干预。
-5. 已解决至少两个长跑问题，并可生成不少于 60 分钟日志、曲线和成本摘要。
-6. BPP 按完成和冻结状态使用。
+1. EvoForge 状态链仍在开发。
+2. 当前 reference `a47168bf074e48964b9cf95065661c1385c4d5b4` 自述为 Candidate。
+3. 真实 12 状态闭环、三轮、ACCEPT、素材重画、代码修复和 60 分钟长跑尚未由 ForgeProof 验证。
+4. BPP 按完成和冻结状态使用，但其 Playwright runner 是占位能力。
 
-这些是架构输入，不等于本规范仓库已经验证了对应完成分支。实施第一步必须固定 `EVO_COMPLETED_SHA` 并运行 Gate；失败时停止发布，而不是在 UI 补写通过数据。
+Phase A 现在执行，完全不依赖完成状态链：
+
+- `FixtureRunSource`、Manifest/Proof Schema 和语义 Validator。
+- BPP Projector、幂等 journal、outbox 和失败关闭。
+- 统一 Shell、Result ViewModel、Demo reset 和离线 E2E。
+- Agent 任务树、worktree 隔离、测试和提交材料框架。
+
+Phase B 在状态链完成后执行：
+
+- 固定真实 EvoForge 完成 SHA。
+- 实现 `LiveEvoRunSource` 和最终事件映射。
+- 导入真实三轮、ACCEPT/ESCALATE、修复和长跑证据。
+- 将数据模式从 `OFFLINE_FIXTURE` 切换到 `LIVE` 或 `RECORDED_ACTUAL_RUN`。
+
+Phase A 的 Fixture 可以证明融合代码工作，但不能证明阶跃星辰硬门。缺真实证据时停止发布，而不是在 UI 补写通过数据。
 
 ## 3. 能力与状态不是一回事
 
@@ -32,16 +44,16 @@
 - 验：截图多模态理解与浏览器真实交互。
 - 修：自主决定改代码、重画素材或同时执行。
 
-控制器内部使用 12 状态：
+目标控制器内部使用 12 状态：
 
 ```text
 PREFLIGHT -> INGEST -> DECOMPOSE -> BUILD -> RENDER -> VERIFY
 -> TRIAGE -> REPAIR -> REGRESSION -> CHECKPOINT -> ACCEPT | ESCALATE
 ```
 
-`ACCEPT` 与 `ESCALATE` 互斥，因此成功 Run 访问 11 个状态；第 12 个终态由独立负例 Run 覆盖。正确口径是：
+`ACCEPT` 与 `ESCALATE` 互斥，因此未来成功 Run 应访问 11 个状态，第 12 个终态由独立负例 Run 覆盖。当前只能写目标口径，不能声称已经达到：
 
-> 12/12 状态已实现；成功路径覆盖 11 个状态；ESCALATE 由负例覆盖。
+> 发布目标：12/12 状态已实现；成功路径覆盖 11 个状态；ESCALATE 由真实负例覆盖。
 
 ## 4. 可编码、需运行、需真人三类交付
 
@@ -49,7 +61,7 @@ PREFLIGHT -> INGEST -> DECOMPOSE -> BUILD -> RENDER -> VERIFY
 
 - 输入长度限制、角色隔离、Manifest、哈希链和 Projector。
 - BPP 幂等同步、outbox、统一页面、一键启动和 Demo reset。
-- 断点续跑、目标哈希守卫、成本账本和失败关闭。
+- 断点续跑、目标哈希守卫和成本账本的数据契约与测试替身；真实能力由 Phase B 验证。
 - Codex/Claude CLI 任务树、worktree 隔离和合并队列。
 
 ### 必须真实运行后取得

@@ -1,5 +1,7 @@
 # 页面、Demo 与答辩
 
+> **当前状态（2026-07-25）**：本文件定义 Phase B 的目标页面、比赛 Demo 和答辩路径。当前 Phase A 只能用永久标记的 `OFFLINE_FIXTURE` 验证布局、投影和失败关闭；在 `completionRevision` 仍为 `null` 时，不得把下述三轮、`ACCEPT`、素材重画、代码修复、60 分钟曲线或回放称为真实运行。
+
 ## 1. 页面原则
 
 - 一个品牌：ForgeProof。
@@ -17,7 +19,7 @@
 | `/runs/:runId` | 运行页 | 查看当前成品和证据 |
 | `/runs/:runId/result` | 统一结果页 | 操作成品、查看 Proof、分享 |
 | `/p/:slug` | 外部验证页 | 核查与重验 |
-| `/demo` | 演示入口 | reset、真实回放、现场 ProofRun |
+| `/demo` | 演示入口 | Phase A：Fixture reset/投影；Phase B：真实回放、现场 ProofRun |
 
 ### 首页
 
@@ -59,7 +61,7 @@
 
 BPP 原页面可保留在 `/debug/bpp/*` 供开发调试，但不在 Demo、公开导航或录屏中出现。
 
-## 4. 105 秒连续 Demo
+## 4. Phase B 目标：105 秒连续 Demo
 
 | 时间 | 屏幕内容 | 必须出现的证据 |
 |---:|---|---|
@@ -124,6 +126,8 @@ Lint 看不到图片跑题，截图模型不会点击按钮，生成模型自评
 > AI 生成让作品出现，ForgeProof 让作品成立。
 
 ## 7. 断网与失败备份
+
+以下 `RECORDED_ACTUAL_RUN` 降级只在 Phase B 已保存真实 Run 后可用。Phase A 的离线数据只能标记为 `OFFLINE_FIXTURE`，可用于集成验收，不能作为比赛运行证据。
 
 ### 断网
 

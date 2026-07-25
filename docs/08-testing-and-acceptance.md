@@ -1,5 +1,7 @@
 # 测试与验收
 
+> **当前状态（2026-07-25）**：Phase A 当前可执行的是 Schema、Fixture、Validator、Projector、outbox、统一 ViewModel、失败关闭和 Agent 契约测试。涉及 Live EvoForge、真实三轮、`ACCEPT`/`ESCALATE`、素材重画、代码修复、60 分钟运行、真实回放和隐藏卡的条目是 Phase B 发布验收，不代表当前已通过。
+
 ## 1. 测试层级
 
 ### Unit
@@ -12,13 +14,13 @@
 
 ### Integration
 
-- Evo Run -> Manifest -> Proof。
+- Phase A：Fixture Run -> Manifest -> Proof；Phase B：Live Evo Run -> Manifest -> Proof。
 - Proof -> BPP Project/Contract/TestSpec/Build/TestRun/Claim/Snapshot。
 - BPP 部分成功后的恢复。
 - Result ViewModel 与公开 Snapshot。
 - Codex/Claude task envelope、lease 和 merge queue。
 
-### E2E
+### E2E（Phase B 发布路径）
 
 - 合法需求到最终 Result 的连续路径。
 - 真实素材重画和交互修复案例。
@@ -84,6 +86,8 @@
 
 ## 5. Given/When/Then 验收标准
 
+第 1–3、15–24、28、30–36 条可由 Phase A 的 Fixture/替身验证结构和失败行为；第 4–14、25–27、29 条必须在 Phase B 用真实完成 SHA 与真实 Run 重跑。Fixture 通过不提升对应真实能力状态。
+
 1. **Given** 首次访问首页，**When** 页面加载，**Then** 只显示 ForgeProof、两个输入字段和一个主 CTA。
 2. **Given** 需求超过 100 字，**When** 提交，**Then** 前端和服务端均拒绝创建 Run。
 3. **Given** 合法需求和风格，**When** 开始进化，**Then** 全流程只创建一个 `run_id`。
@@ -121,7 +125,7 @@
 35. **Given** 峰值并发低于 500，**When** 生成报告，**Then** 文案输出“500 逻辑任务，实测峰值 N”。
 36. **Given** 105 秒 Demo，**When** 完成，**Then** 全程没有第二产品入口、第二 CTA 或切换叙事。
 
-## 6. 发布 Gate
+## 6. Phase B 发布 Gate
 
 必须全部通过：
 

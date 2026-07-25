@@ -1,5 +1,7 @@
 # ForgeProof 统一 PRD
 
+> **当前状态（2026-07-25）**：ForgeProof 处于 Phase A 集成基础阶段，EvoForge 状态链仍在开发，当前只允许使用永久标记为 `OFFLINE_FIXTURE` 的数据验证融合边界。本 PRD 中的真实三轮、`ACCEPT`、素材重画、代码修复、60 分钟长跑和盲测均为 Phase B 发布目标，不是当前完成事实。
+
 ## 1. 产品定义
 
 ### 名称
@@ -110,17 +112,30 @@ flowchart TB
 - 所有公开 Claim 都可反查版本与证据源。
 - 普通用户路径中没有 BPP 独立首页或手工填表。
 
-## 8. P0、P1 与明确不做
+## 8. Phase A、Phase B 与明确不做
 
-### P0：5 小时必须完成
+### Phase A：当前 5 小时集成基础
 
-- 单一入口、Run 页、统一结果页和公开验证页。
-- `run-manifest.v1`、Proof Validator、BPP Projector 和 outbox。
-- 真实三轮、素材重画、代码修复、长跑曲线和成本展示。
-- 四个核心 Claim 与 Snapshot。
-- 一键启动、reset、失败关闭、断网真实回放和 105 秒 Demo。
+- 单一入口、Run 页、统一结果页和公开验证页骨架。
+- `EvoRunSource` 接口与 `FixtureRunSource`；Live Source 未就绪时明确返回 `LIVE_SOURCE_UNAVAILABLE`。
+- `run-manifest.v1`、Proof Validator、BPP Projector、幂等 journal 和 outbox。
+- 使用 `OFFLINE_FIXTURE` 验证四个结构化 Claim 与 Snapshot 投影，所有页面永久显示数据模式。
+- 一键启动、reset、失败关闭、断网 Fixture 回放和集成演示。
+- 冻结 EvoForge 事件映射表，使 Phase B 只需增加 Live Adapter，不重写融合层。
 
-### P1：有余量再做
+Phase A 的交付结论只能是“融合接口和失败关闭已工作”，不得表述为阶跃星辰闭环、真实 Demo 或比赛硬门已经通过。
+
+### Phase B：EvoForge 状态链完成后的发布 Gate
+
+- 将真实完成提交写入 `completionRevision`，并保持当前开发基线可追溯。
+- 实现 `LiveEvoRunSource`，从真实事件生成 Manifest，禁止手工补写事件。
+- 取得至少三轮、轮间零人工干预、素材重画、代码修复、回归和 `ACCEPT` 的完整因果链。
+- 用独立负例覆盖 `ESCALATE`，避免把两个互斥终态描述成单次 Run 的 12 状态。
+- 取得真实 60 分钟以上 wall-clock 日志、曲线、checkpoint、成本和至少两个长程问题的工程证据。
+- 通过真实 BPP 投影、重复同步、断网、冷启动、reset、隐藏卡和 105 秒连续 Demo Gate。
+- 只有全部发布 Gate 通过后，数据模式才可切为 `LIVE` 或 `RECORDED_ACTUAL_RUN`。
+
+### P1：Phase A 或 Phase B 有余量再做
 
 - Result 轨迹筛选和搜索。
 - 外部 Reviewer token 流程的品牌化页面。

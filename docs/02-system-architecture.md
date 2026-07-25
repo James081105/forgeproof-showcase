@@ -48,6 +48,25 @@ flowchart LR
 
 ## 3. 运行时数据流
 
+当前先实现相同接口下的两种 Run Source：
+
+```ts
+interface EvoRunSource {
+  startRun(input: RequirementInput): Promise<RunHandle>;
+  events(runId: string): AsyncIterable<EvoEvent>;
+  manifest(runId: string): Promise<RunManifest>;
+}
+
+class FixtureRunSource implements EvoRunSource {}
+class LiveEvoRunSource implements EvoRunSource {}
+```
+
+- Phase A 只启用 `FixtureRunSource`，所有页面永久显示 `OFFLINE_FIXTURE`。
+- Phase B 在 EvoForge 完成后启用 `LiveEvoRunSource`。
+- 两种 Source 经过同一 Validator、Projector、BPP Sync 和 Result ViewModel，防止状态链完成后重写融合层。
+
+以下时序图是 Phase B 的发布目标，不表示当前已可运行：
+
 ```mermaid
 sequenceDiagram
   participant U as Builder
@@ -108,20 +127,25 @@ ForgeProof Proof 状态：
 
 ### 推荐提交结构
 
-以 EvoForge 权威完成分支作为最终参赛主仓库，BPP 冻结提交以不 squash 的 subtree 接入：
+`AdventureX-Ciallo/forgeproof` 是统一开发和最终提交主仓库。当前结构：
 
 ```text
 forgeproof/
-├── src/                              # EvoForge 原实现，位置尽量不动
-├── services/build-passport-pro/      # BPP 冻结历史
-├── integration/forgeproof/           # Schema、Projector、Sync
 ├── apps/forgeproof-shell/             # 唯一用户入口
+├── services/proof-api/                # Validator 与 Proof metrics
+├── services/bpp-sync/                 # Projector、journal、outbox
+├── packages/contracts/                # Manifest/Proof/Task 类型
+├── packages/evo-adapter/              # Fixture 与 Live RunSource
+├── packages/agent-orchestrator/       # 500 逻辑任务控制面
+├── integration/tests/                 # 融合与故障 E2E
+├── fixtures/offline/                  # 只允许 OFFLINE_FIXTURE
 ├── scripts/                           # install/dev/reset/demo/verify
-├── fixtures/fusion/                   # 明确标记的离线结构样例
 └── docs/
 ```
 
-使用 subtree 的条件是官方书面规则允许。若不允许，则 BPP 保持独立服务，通过 `BPP_DIR` 和固定 SHA 启动。无论选择哪种方式，都不 rebase、squash、force-push 或伪造赛期 Commit。
+开发期间 EvoForge 与 BPP 保持相邻 checkout，分别通过 `EVOFORGE_DIR=../evoforge-q4` 和 `BPP_DIR=../build-passport` 接入。这样状态链可以独立推进，BPP 继续冻结，ForgeProof 不复制或污染上游历史。
+
+最终打包采用 subtree、submodule 或独立服务需等待官方书面规则，但任何选择都不会把主仓库重新切回 EvoForge，也不会 rebase、squash、force-push 或伪造赛期 Commit。
 
 ### 最低风险部署
 

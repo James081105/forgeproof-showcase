@@ -190,7 +190,7 @@ provider, reported_model, task_hash, output_hash, exit_code
 - Provider 设独立 token、请求、时间和费用预算。
 - 连续相同错误触发 circuit breaker。
 - 到达总预算后取消未开始任务，不杀死正在写原子产物的任务。
-- 并发压测使用独立 Runner，不抢占 EvoForge 60 分钟 Run 和现场 Demo 资源。
+- Phase B 执行并发压测时使用独立 Runner，不抢占 EvoForge 60 分钟 Run 和现场 Demo 资源；Phase A 不预留或伪装尚不存在的 Live Run。
 
 ## 11. 答辩边界
 

@@ -1,12 +1,15 @@
 {
   "schemaVersion": "forgeproof.source-lock.v1",
-  "generatedFor": "integration-planning",
+  "generatedFor": "integration-foundation",
+  "primaryRepository": "https://github.com/AdventureX-Ciallo/forgeproof",
   "sources": {
     "evoforge": {
       "repository": "https://github.com/AdventureX-Ciallo/evoforge-q4",
       "observedReferenceRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
-      "integrationTargetRevision": "EVO_COMPLETED_SHA",
-      "releaseStatus": "BLOCKED_UNTIL_COMPLETED_SHA_IS_PINNED"
+      "developmentRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+      "completionRevision": null,
+      "implementationStatus": "STATE_CHAIN_IN_PROGRESS",
+      "releaseStatus": "BLOCKED_UNTIL_LIVE_GATES_PASS"
     },
     "buildPassportPro": {
       "repository": "https://github.com/AdventureX-Ciallo/build-passport-pro",
@@ -15,9 +18,11 @@
     }
   },
   "truthBoundary": {
-    "planningAssumption": "The authoritative EvoForge completion branch satisfies all 12-state and competition runtime gates.",
+    "currentIntegrationMode": "OFFLINE_FIXTURE",
+    "planningAssumption": "EvoForge state-chain work is in progress; ForgeProof may build only integration components that do not require a live completed run.",
     "requiredBeforeRelease": [
-      "Replace EVO_COMPLETED_SHA",
+      "Pin a real EvoForge completion revision",
+      "Switch FORGEPROOF_RUN_SOURCE from fixture to live",
       "Attach a real three-round run",
       "Attach an independent ESCALATE run",
       "Attach a real unattended run of at least 60 minutes",

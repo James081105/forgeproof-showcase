@@ -4,16 +4,16 @@
 
 | 风险 | 概率 | 影响 | 预警信号 | 预防 | 应急 |
 |---|---|---|---|---|---|
-| 权威 Evo 完成分支未固定 | 中 | 极高 | SHA 仍是占位符 | T+0 固定并验 Gate | 不发布完成 Claim |
+| EvoForge 状态链仍未完成 | 高 | 极高 | `completionRevision` 为 `null`；无可复验 Live Run | Phase A 只做 Fixture-backed 融合；提前冻结 RunSource 契约 | 保持 `OFFLINE_FIXTURE`，不发布完成 Claim；截止前仍未完成则比赛发布 No-Go |
 | 官方不允许双赛道/仓库合并 | 中 | 极高 | 无书面回复 | 提前保存询问记录 | 保持 API 独立服务并如实披露 |
 | 两项目拼接感 | 中 | 高 | 出现两个首页/导航 | 单一 Shell、单 run | 隐藏全部旧导航 |
 | BPP API 顺序错误 | 中 | 高 | freeze 后无法建 spec | 固定调用顺序测试 | reset 空 DB 重投影 |
 | BPP runner 能力被夸大 | 中 | 高 | 口播称 BPP 跑 Playwright | 区分 ProofRun/Reverify | 改用 Evo trace 并纠正文案 |
 | Manifest 语义冲突 | 中 | 高 | event type 强制 cast | 白名单映射和版本化 | UNMAPPED_EVENT 失败关闭 |
 | Projector 重复写入 | 中 | 高 | 重启后对象翻倍 | projection key/journal | 停写、查询远端、修复映射 |
-| API/网络不稳定 | 高 | 中 | outbox 增长 | 本地缓存、退避 | 真实回放 + 待同步状态 |
+| API/网络不稳定 | 高 | 中 | outbox 增长 | 本地缓存、退避 | Phase A 使用 Fixture 回放；Phase B 有合格真实 Run 后使用真实回放 + 待同步状态 |
 | Demo 超时 | 中 | 高 | 彩排超过 120 秒 | 105 秒冻结脚本 | 播放对应真实片段 |
-| 长跑证据不满 60 分钟 | 低/中 | 极高 | 时间跨度不足 | 开工立即启动备份 Run | 使用此前合格真实 Run；没有则 No-Go |
+| Phase B 长跑证据不满 60 分钟 | 高 | 极高 | 状态链未完成或真实时间跨度不足 | 状态链和 Live Source 通过冒烟后立即安排主 Run 与独立备份 Run | 仅使用此前同一完成 SHA 产生的合格真实 Run；没有则发布 No-Go |
 | 素材重画或代码修复案例不完整 | 中 | 极高 | 缺 old/new/trace | 提前选真实 Run | 不声称对应 Gate 通过 |
 | UI 指标硬编码 | 中 | 极高 | 找不到源事件 | 单一 Proof ViewModel | INVALID/INCOMPLETE |
 | 私有模型现场不可用 | 中 | 高 | capability probe 失败 | 预热、Provider Adapter | 退出调度池，保留核心 Demo |
@@ -51,13 +51,14 @@
 ### Git
 
 ```text
-pre-fusion-evo-EVO_SHA
-pre-fusion-bpp-8e83fa9
-forgeproof-first-proofrun
-forgeproof-demo-freeze
+source-evo-dev-a47168b
+source-bpp-frozen-8e83fa9
+forgeproof-phase-a-foundation
+forgeproof-phase-b-first-live-proofrun
+forgeproof-phase-b-demo-freeze
 ```
 
-不执行 `reset --hard`、历史重写或 force push 处理未知改动。BPP 原远端保持冻结；融合改动只在新主仓库中追加。
+不执行 `reset --hard`、历史重写或 force push 处理未知改动。BPP 原远端保持冻结；融合改动只在 ForgeProof 永久主仓库中追加。EvoForge 和 BPP 保持相邻 checkout，通过 Adapter/API 接入，不把任一上游历史复制成伪造的新起点。
 
 ### 数据
 
@@ -79,7 +80,9 @@ forgeproof-demo-freeze
 
 ## 5. 超时控制
 
-依次删除：视觉动画、筛选、语音、并发大盘、多主题分享、多项目管理。不得删除三轮、素材重画、代码修复、60 分钟证据、ProofRun、统一结果页、失败标识、一键启动和 reset。
+Phase A 超时依次删除：视觉动画、筛选、语音、并发大盘、多主题分享、多项目管理和公开页非核心细节；保留 RunSource、Manifest、Validator、Projector、outbox、Fixture 标识、统一结果骨架、失败关闭和 reset。
+
+Phase B 的三轮、素材重画、代码修复、60 分钟证据、ProofRun、统一结果页、失败标识、一键启动和 reset 是发布 Gate，不能为了赶时间删除；缺任一硬门就保持 `UNPROVEN` 并执行发布 No-Go。
 
 最后 30 分钟禁止升级依赖、改 Schema、改 BPP 核心、增加页面或 Agent 类型、重做数据库迁移。
 
@@ -87,9 +90,10 @@ forgeproof-demo-freeze
 
 出现以下任一事实，应停止把 ForgeProof 作为已完成融合提交，先修复或切到诚实降级：
 
-1. 权威完成分支无法提供真实多模态、三轮、修复或长跑证据。
-2. Manifest 无法从真实 Run 生成，只能手工编写。
-3. BPP 无法在不修改冻结核心的情况下接收关键 Proof。
-4. 官方书面确认明确禁止当前双赛道或仓库融合方式。
-5. 统一 Result 仍需跳转两个首页才能完成 Demo。
-6. 真人身份、反馈或未成年人数据无法在合规边界内公开。
+1. 截止发布时 EvoForge 状态链仍未完成，或仍没有可固定的真实完成 SHA。
+2. 完成 SHA 无法提供真实多模态、三轮、修复或长跑证据。
+3. Manifest 无法从真实 Run 生成，只能手工编写。
+4. BPP 无法在不修改冻结核心的情况下接收关键 Proof。
+5. 官方书面确认明确禁止当前双赛道或仓库融合方式。
+6. 统一 Result 仍需跳转两个首页才能完成 Demo。
+7. 真人身份、反馈或未成年人数据无法在合规边界内公开。
