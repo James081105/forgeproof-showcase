@@ -252,6 +252,7 @@ function normalizeOfflineResult(data, expectedRunId = null) {
     rounds: Array.isArray(data.rounds) ? data.rounds.filter(isRecord) : [],
     repairs: Array.isArray(data.repairs) ? data.repairs.filter(isRecord) : [],
     longRun: isRecord(data.longRun) ? data.longRun : null,
+    evidenceRun: normalizeEvidenceRun(data.evidenceRun),
     proof: {
       runId: run.runId,
       sourceMode: MODE,
@@ -269,6 +270,75 @@ function normalizeOfflineResult(data, expectedRunId = null) {
         }
       : null,
     offlineReplay: run.offlineReplay,
+  };
+}
+
+function optionalFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function safeEvidenceDownloadUrl(value) {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  return /^\/api\/forgeproof\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]+$/u.test(normalized) &&
+    !/(?:^|\/|%2f)\.\.(?:\/|%2f|$)/iu.test(normalized)
+    ? normalized
+    : null;
+}
+
+function normalizeEvidenceRun(value) {
+  if (!IS_RECORDED || !isRecord(value) || value.classification !== "RECORDED_ACTUAL_RUN") return null;
+  const converter = isRecord(value.converter) && value.converter.status === "REJECTED"
+    ? {
+        status: "REJECTED",
+        code: safeText(value.converter.code, "CONVERTER_REJECTED", 96),
+        message: safeText(value.converter.message, "Recorded bundle conversion was rejected.", 500),
+      }
+    : null;
+  const series = (Array.isArray(value.series) ? value.series : [])
+    .filter(isRecord)
+    .map((point) => ({
+      elapsedMs: optionalFiniteNumber(point.elapsedMs),
+      eventCount: optionalFiniteNumber(point.eventCount),
+      metricCount: optionalFiniteNumber(point.metricCount),
+      recoveryCount: optionalFiniteNumber(point.recoveryCount),
+    }))
+    .filter((point) => point.elapsedMs !== null && point.eventCount !== null)
+    .slice(0, 240);
+  const logTail = (Array.isArray(value.logTail) ? value.logTail : [])
+    .filter(isRecord)
+    .map((entry) => ({
+      seq: optionalFiniteNumber(entry.seq),
+      kind: safeText(entry.kind, "EVENT", 64),
+      wallClockMs: optionalFiniteNumber(entry.wallClockMs),
+      message: safeText(entry.message, "", 500),
+    }))
+    .filter((entry) => entry.seq !== null)
+    .slice(-80);
+  const downloads = (Array.isArray(value.downloads) ? value.downloads : [])
+    .filter(isRecord)
+    .map((entry) => ({
+      label: safeText(entry.label, "下载证据", 80),
+      kind: safeText(entry.kind, "EVIDENCE", 40),
+      url: safeEvidenceDownloadUrl(entry.url),
+    }))
+    .filter((entry) => entry.url !== null)
+    .slice(0, 12);
+  return {
+    classification: "RECORDED_ACTUAL_RUN",
+    status: safeText(value.status, "UNKNOWN", 64),
+    durationMs: optionalFiniteNumber(value.durationMs),
+    eventCount: optionalFiniteNumber(value.eventCount),
+    metricCount: optionalFiniteNumber(value.metricCount),
+    recoveryCount: optionalFiniteNumber(value.recoveryCount),
+    maximumObservedGapMs: optionalFiniteNumber(value.maximumObservedGapMs),
+    totalCost: optionalFiniteNumber(value.totalCost),
+    eventHeadHash: /^[a-f0-9]{64}$/u.test(value.eventHeadHash) ? value.eventHeadHash : null,
+    reportSha256: /^[a-f0-9]{64}$/u.test(value.reportSha256) ? value.reportSha256 : null,
+    converter,
+    series,
+    logTail,
+    downloads,
   };
 }
 
@@ -564,6 +634,65 @@ function findReplacement(result) {
   return null;
 }
 
+function evidenceSparkline(series) {
+  if (series.length < 2) {
+    return `<div class="evidence-chart-empty">服务端未返回足够的曲线采样点。</div>`;
+  }
+  const maxElapsed = Math.max(...series.map((point) => point.elapsedMs), 1);
+  const maxEvents = Math.max(...series.map((point) => point.eventCount), 1);
+  const points = series.map((point) => {
+    const x = 2 + (point.elapsedMs / maxElapsed) * 96;
+    const y = 38 - (point.eventCount / maxEvents) * 34;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(" ");
+  return `<div class="evidence-chart" role="img" aria-label="累计事件随运行时间增长曲线">
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" /></svg>
+    <div class="chart-axis"><span>0 ms</span><span>${escapeHtml(String(maxElapsed))} ms</span></div>
+  </div>`;
+}
+
+function evidenceRunSection(evidence) {
+  if (!evidence) return "";
+  const converterNotice = evidence.converter
+    ? `<div class="converter-rejection" role="alert">
+        <span><strong>CONVERTER REJECTED</strong><br />${escapeHtml(evidence.converter.message)}</span>
+        <span class="mono">${escapeHtml(evidence.converter.code)}</span>
+      </div>`
+    : `<div class="notice evidence-boundary"><span><strong>转换结论未返回：</strong>该运行只作为长跑与恢复证据展示。</span><span class="mono">CONVERSION STATUS UNKNOWN</span></div>`;
+  const tail = evidence.logTail.length
+    ? `<ol class="log-tail" aria-label="v4 原始日志尾部">${evidence.logTail.map((entry) => `<li>
+        <span class="log-seq">#${escapeHtml(String(entry.seq))}</span>
+        <span class="log-kind">${escapeHtml(entry.kind)}</span>
+        <span class="log-message">${escapeHtml(entry.message || (entry.wallClockMs === null ? "" : `wall_clock_ms=${entry.wallClockMs}`))}</span>
+      </li>`).join("")}</ol>`
+    : `<div class="evidence-chart-empty">服务端未返回日志尾部；请使用下方原始日志下载入口。</div>`;
+  const downloads = evidence.downloads.length
+    ? `<div class="evidence-downloads">${evidence.downloads.map((entry) => `<a class="secondary-button compact-button" href="${escapeHtml(entry.url)}" download><span>${escapeHtml(entry.label)}</span><small>${escapeHtml(entry.kind)}</small></a>`).join("")}</div>`
+    : `<p class="quiet">后端尚未发布可下载证据文件。</p>`;
+  return `<section class="section-block evidence-run-section" data-evidence-run="v4">
+    <div class="section-header"><div><p class="eyebrow">Durable run evidence</p><h2>v4 连续运行日志</h2></div><span class="tag recorded-tag">RECORDED_ACTUAL_RUN</span></div>
+    ${converterNotice}
+    <p class="evidence-scope-note">该记录证明 60 分钟连续运行与恢复事实；converter 拒绝意味着它不构成真实三轮成品或 Phase B 通过结论。</p>
+    <div class="section-content evidence-summary-grid">
+      <article class="metric"><span class="eyebrow">Duration</span><span class="metric-value">${escapeHtml(evidence.durationMs === null ? "未返回" : `${evidence.durationMs} ms`)}</span><p>来自后端安装的原始 long-run report。</p></article>
+      <article class="metric"><span class="eyebrow">Events / Metrics</span><span class="metric-value">${escapeHtml(`${evidence.eventCount ?? "-"} / ${evidence.metricCount ?? "-"}`)}</span><p>原始 JSONL 的重算计数。</p></article>
+      <article class="metric"><span class="eyebrow">Recovery</span><span class="metric-value">${escapeHtml(String(evidence.recoveryCount ?? "未返回"))}</span><p>恢复事件；不是人工补写。</p></article>
+      <article class="metric"><span class="eyebrow">Maximum gap</span><span class="metric-value">${escapeHtml(evidence.maximumObservedGapMs === null ? "未返回" : `${evidence.maximumObservedGapMs} ms`)}</span><p>相邻持久化事件的最大观测间隔。</p></article>
+    </div>
+    <div class="evidence-ledger">
+      <div><span>status</span><strong>${escapeHtml(evidence.status)}</strong></div>
+      <div><span>recorded cost</span><strong>${escapeHtml(String(evidence.totalCost ?? "未返回"))}</strong></div>
+      <div><span>event head</span><strong class="mono">${escapeHtml(shortHash(evidence.eventHeadHash || "未返回"))}</strong></div>
+      <div><span>report sha256</span><strong class="mono">${escapeHtml(shortHash(evidence.reportSha256 || "未返回"))}</strong></div>
+    </div>
+    <div class="evidence-detail-grid">
+      <div class="evidence-chart-panel"><div class="evidence-panel-title"><strong>累计事件曲线</strong><span>${evidence.series.length} samples</span></div>${evidenceSparkline(evidence.series)}</div>
+      <div class="evidence-log-panel"><div class="evidence-panel-title"><strong>日志尾部</strong><span>${evidence.logTail.length} lines</span></div>${tail}</div>
+    </div>
+    <div class="evidence-download-row"><div><strong>原始证据下载</strong><p class="quiet">下载由后端白名单路由提供，文件内容不在浏览器中改写。</p></div>${downloads}</div>
+  </section>`;
+}
+
 function resultSections(result, readOnly = false) {
   const run = result.run;
   const artifact = result.finalArtifact;
@@ -591,6 +720,7 @@ function resultSections(result, readOnly = false) {
       ${readOnly || !IS_FIXTURE ? "" : `<a href="/p/${DEFAULT_SLUG}" data-link>打开只读外部验证投影</a>`}
     </aside>
   </div>
+  ${evidenceRunSection(result.evidenceRun)}
   <section class="section-block">
     <div class="section-header"><h2>Manifest / 版本投影</h2><span class="tag">SERVER ${IS_FIXTURE ? "FIXTURE" : "RECORD"}</span></div>
     <div class="section-content"><dl class="detail-grid">

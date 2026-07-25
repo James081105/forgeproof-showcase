@@ -8,9 +8,11 @@ interface ShellHooks {
   routeFor(pathname: string): Record<string, unknown>;
   beginPublicResultLoad(slug: string): Promise<void>;
   normalizeOfflinePublicResult(data: unknown, expectedSlug: string): unknown;
+  normalizeEvidenceRun(data: unknown): unknown;
+  evidenceRunSection(data: unknown): string;
 }
 
-async function createHarness(publicData: Record<string, unknown>): Promise<{
+async function createHarness(publicData: Record<string, unknown>, runtimeConfig?: Record<string, unknown>): Promise<{
   app: { innerHTML: string };
   hooks: ShellHooks;
   requests: string[];
@@ -25,6 +27,7 @@ async function createHarness(publicData: Record<string, unknown>): Promise<{
   const requests: string[] = [];
   let reads = 0;
   const context: Record<string, unknown> = {
+    __FORGEPROOF_RUNTIME__: runtimeConfig,
     AbortController,
     Response,
     URL,
@@ -63,7 +66,7 @@ async function createHarness(publicData: Record<string, unknown>): Promise<{
       setTimeout
     }
   };
-  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult };`, context);
+  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult, normalizeEvidenceRun, evidenceRunSection };`, context);
   return {
     app,
     hooks: context.__shellHooks as ShellHooks,
@@ -124,4 +127,80 @@ test("public browser normalization binds the response to the requested slug", as
     (error: unknown) => typeof error === "object" && error !== null &&
       "code" in error && error.code === "RESPONSE_INVALID"
   );
+});
+
+test("recorded result renders durable v4 facts, curve, tail, downloads, and converter rejection", async () => {
+  const runtime = {
+    schemaVersion: "forgeproof.runtime-config.v1",
+    sourceMode: "RECORDED_ACTUAL_RUN",
+    evidenceClassification: "RECORDED_ACTUAL_RUN"
+  };
+  const harness = await createHarness({}, runtime);
+  const normalized = harness.hooks.normalizeEvidenceRun({
+    classification: "RECORDED_ACTUAL_RUN",
+    status: "COMPLETED",
+    durationMs: 3_600_007,
+    eventCount: 715,
+    metricCount: 712,
+    recoveryCount: 1,
+    maximumObservedGapMs: 10_943,
+    totalCost: 0,
+    eventHeadHash: "a".repeat(64),
+    reportSha256: "b".repeat(64),
+    converter: {
+      status: "REJECTED",
+      code: "EVO_FINAL_CANDIDATE_MISMATCH",
+      message: "TerminalRecord points at the initial HTML <not-final>."
+    },
+    series: [
+      { elapsedMs: 0, eventCount: 1, metricCount: 1, recoveryCount: 0 },
+      { elapsedMs: 3_600_007, eventCount: 715, metricCount: 712, recoveryCount: 1 }
+    ],
+    logTail: [
+      { seq: 297, kind: "RECOVERY", wallClockMs: 1_000, message: "PID 33824 -> 42500" },
+      { seq: 715, kind: "COMPLETED", wallClockMs: 3_600_007, message: "deadline unchanged" }
+    ],
+    downloads: [
+      { label: "原始事件", kind: "JSONL", url: "/api/forgeproof/runs/v4/evidence/events" },
+      { label: "外部链接", kind: "BAD", url: "https://evil.invalid/log" }
+    ]
+  });
+  const html = harness.hooks.evidenceRunSection(normalized);
+
+  assert.match(html, /RECORDED_ACTUAL_RUN/u);
+  assert.match(html, /3600007 ms/u);
+  assert.match(html, /715 \/ 712/u);
+  assert.match(html, /EVO_FINAL_CANDIDATE_MISMATCH/u);
+  assert.match(html, /CONVERTER REJECTED/u);
+  assert.match(html, /60 分钟连续运行与恢复事实/u);
+  assert.match(html, /PID 33824 -&gt; 42500/u);
+  assert.match(html, /points="/u);
+  assert.match(html, /\/api\/forgeproof\/runs\/v4\/evidence\/events/u);
+  assert.doesNotMatch(html, /evil\.invalid/u);
+  assert.doesNotMatch(html, /<not-final>/u);
+  assert.match(html, /&lt;not-final&gt;/u);
+  assert.doesNotMatch(html, />VERIFIED</u);
+  assert.doesNotMatch(html, /Phase B PASS/u);
+});
+
+test("recorded evidence UI rejects wrong classification and unsafe downloads", async () => {
+  const runtime = {
+    schemaVersion: "forgeproof.runtime-config.v1",
+    sourceMode: "RECORDED_ACTUAL_RUN",
+    evidenceClassification: "RECORDED_ACTUAL_RUN"
+  };
+  const harness = await createHarness({}, runtime);
+  assert.equal(harness.hooks.normalizeEvidenceRun({ classification: "OFFLINE_FIXTURE" }), null);
+  const normalized = harness.hooks.normalizeEvidenceRun({
+    classification: "RECORDED_ACTUAL_RUN",
+    downloads: [
+      { label: "javascript", url: "javascript:alert(1)" },
+      { label: "traversal", url: "/api/forgeproof/../../secret" }
+    ]
+  }) as { downloads: unknown[] };
+  assert.deepEqual(normalized.downloads, []);
+
+  const css = await readFile(join(process.cwd(), "apps", "forgeproof-shell", "public", "styles.css"), "utf8");
+  assert.match(css, /@media \(max-width: 680px\)[\s\S]*\.evidence-summary-grid,[\s\S]*grid-template-columns: 1fr/u);
+  assert.match(css, /\.log-message\s*\{\s*grid-column: 1 \/ -1;/u);
 });
