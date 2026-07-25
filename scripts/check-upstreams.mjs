@@ -172,7 +172,7 @@ async function main() {
   process.stdout.write(
     options.metadataOnly
       ? "Phase A: READY FOR UPSTREAM CHECK (SOURCE_LOCK metadata is valid)\n"
-      : "Phase A: READY (locked development revisions are verified)\n"
+      : "Phase A: READY (locked upstream revisions are verified)\n"
   );
   process.stdout.write(
     lock.phaseBBlocked
