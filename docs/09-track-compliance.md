@@ -6,24 +6,26 @@
 
 ## 1. 阶跃星辰
 
-| 赛道要求 | ForgeProof 实现 | 提交证据 | Gate |
-|---|---|---|---|
-| 输入 ≤100 字需求 + 一句风格 | 首页唯一两字段协议 | 请求体、前后端测试、录屏 | P0 |
-| 前端生成 | EvoForge BUILD | 每轮代码与 build hash | P0 |
-| 素材自产/搜索 | 生图 Worker 和素材账本 | 调用 ID、用途、成本、素材 hash | P0 |
-| 独立 Verify | 独立身份和调用阶段 | 模型/版本、截图 hash、结构化报告 | P0 |
-| 多模态截图理解 | Verify 输入真实截图 | 原始调用和 Finding | P0 |
-| 素材切题/风格检查 | asset relevance/style score | 被打回重画的真实案例 | P0 |
-| 浏览器交互 | Playwright 点击/填表 | trace、失败步骤、回归 | 竞争 P0 |
-| 自主改代码或重画 | TRIAGE Repair Router | PATCH/REGENERATE/BOTH | P0 |
-| 至少三轮无人闭环 | 12 状态 controller | 完整事件链、人工事件为零 | P0 |
-| 长跑不少于一小时 | checkpoint、heartbeat、预算 | 60+ 分钟原始日志和曲线 | P0 |
-| 解决两个长程难题 | 漂移守卫、断点续跑等 | 真实翻车和工程修复 | P0 |
-| 最终网页 | 统一 Result 首屏 | 可现场操作页面 | P0 |
-| 完整迭代轨迹 | Manifest + Proof | 每轮截图、素材、结论和摘要 | P0 |
-| 生图调用摘要 | 成本账本 | 次数、用途、金额 | P0 |
-| 隐藏卡盲测 | 同一真实入口 | 现场运行与备用策略 | P0 |
-| 一键运行和 ≤3 分钟视频 | scripts + 105 秒 Demo | README、视频链接 | P0 |
+| ID | 赛道要求 | ForgeProof 实现 | 提交证据 | Gate | 当前状态 |
+|---|---|---|---|---|---|
+| `TRACK-STEP-01` | 输入 ≤100 字需求 + 一句风格 | 首页唯一两字段协议 | 请求体、前后端测试、录屏 | P0 | `UNPROVEN` |
+| `TRACK-STEP-02` | 前端生成 | EvoForge BUILD | 每轮代码与 build hash | P0 | `BLOCKED` |
+| `TRACK-STEP-03` | 素材自产/搜索 | 生图 Worker 和素材账本 | 调用 ID、用途、成本、素材 hash | P0 | `BLOCKED` |
+| `TRACK-STEP-04` | 独立 Verify | 独立身份和调用阶段 | 模型/版本、截图 hash、结构化报告 | P0 | `BLOCKED` |
+| `TRACK-STEP-05` | 多模态截图理解 | Verify 输入真实截图 | 原始调用和 Finding | P0 | `BLOCKED` |
+| `TRACK-STEP-06` | 素材切题/风格检查 | asset relevance/style score | 被打回重画的真实案例 | P0 | `BLOCKED` |
+| `TRACK-STEP-07` | 浏览器交互 | Playwright 点击/填表 | trace、失败步骤、回归 | 竞争 P0 | `BLOCKED` |
+| `TRACK-STEP-08` | 自主改代码或重画 | TRIAGE Repair Router | PATCH/REGENERATE/BOTH | P0 | `BLOCKED` |
+| `TRACK-STEP-09` | 至少三轮无人闭环 | 12 状态 controller | 完整事件链、人工事件为零 | P0 | `BLOCKED` |
+| `TRACK-STEP-10` | 长跑不少于一小时 | checkpoint、heartbeat、预算 | 60+ 分钟原始日志和曲线 | P0 | `BLOCKED` |
+| `TRACK-STEP-11` | 解决两个长程难题 | 漂移守卫、断点续跑等 | 真实翻车和工程修复 | P0 | `UNPROVEN` |
+| `TRACK-STEP-12` | 最终网页 | 统一 Result 首屏 | 可现场操作页面 | P0 | `UNPROVEN` |
+| `TRACK-STEP-13` | 完整迭代轨迹 | Manifest + Proof | 每轮截图、素材、结论和摘要 | P0 | `BLOCKED` |
+| `TRACK-STEP-14` | 生图调用摘要 | 成本账本 | 次数、用途、金额 | P0 | `BLOCKED` |
+| `TRACK-STEP-15` | 隐藏卡盲测 | 同一真实入口 | 现场运行与备用策略 | P0 | `BLOCKED` |
+| `TRACK-STEP-16` | 一键运行和 ≤3 分钟视频 | scripts + 105 秒 Demo | README、视频链接 | P0 | `FAIL` |
+
+`BLOCKED` 条目共同依赖真实 EvoForge 完成 SHA；当前 `completionRevision` 为 `null`。逐条证据和阻断原因见 [`evidence/index.json`](../evidence/index.json)，人工索引见 [`evidence/index.md`](../evidence/index.md)。
 
 ### 评分对应
 
@@ -47,6 +49,16 @@
 500 Agent 和私有 `step-explore` 只能作为工程执行补充，不能替代上述闭环证据。若使用私有模型，提交材料如实记录实际模型和调用证据，同时准备评委可运行的 Provider 配置。
 
 ## 2. 智能少年
+
+### 当前状态索引
+
+| ID | 验收项 | 当前状态 |
+|---|---|---|
+| `TRACK-YOUTH-01` | 创作者身份、真实经历与具体困难由本人核验 | `UNPROVEN` |
+| `TRACK-YOUTH-02` | 创作者真实 dogfooding Run 与复盘 | `UNPROVEN` |
+| `TRACK-YOUTH-03` | 同龄 Builder 外部反馈原话 | `UNPROVEN` |
+| `TRACK-YOUTH-04` | 真实三轮、双路修复、长跑与统一 Proof 完成度 | `BLOCKED` |
+| `TRACK-YOUTH-05` | 真实 10 后或家长试用证据 | `UNPROVEN` |
 
 ### 唯一性 40%
 
@@ -120,10 +132,10 @@ evidence/
 
 ## 5. 提交前待官方确认
 
-- 同一项目是否允许同时选择两个赛道。
-- 主/副赛道或多赛道的提交方式。
-- 赛前代码和既有仓库的认定规则。
-- 两个既有仓库以 subtree/submodule/API 接入的要求。
-- Commit、视频、部署和最终提交时间要求。
+- `OFFICIAL-01` `[待官方确认]` 同一项目是否允许同时选择两个赛道。
+- `OFFICIAL-02` `[待官方确认]` 主/副赛道或多赛道的提交方式。
+- `OFFICIAL-03` `[待官方确认]` 赛前代码和既有仓库的认定规则。
+- `OFFICIAL-04` `[待官方确认]` 两个既有仓库以 subtree/submodule/API 接入的要求。
+- `OFFICIAL-05` `[待官方确认]` Commit、视频、部署和最终提交时间要求。
 
 未获得书面确认前标记“待官方确认”，不自行推导为已合规。

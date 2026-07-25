@@ -88,42 +88,42 @@
 
 第 1–3、15–24、28、30–36 条可由 Phase A 的 Fixture/替身验证结构和失败行为；第 4–14、25–27、29 条必须在 Phase B 用真实完成 SHA 与真实 Run 重跑。Fixture 通过不提升对应真实能力状态。
 
-1. **Given** 首次访问首页，**When** 页面加载，**Then** 只显示 ForgeProof、两个输入字段和一个主 CTA。
-2. **Given** 需求超过 100 字，**When** 提交，**Then** 前端和服务端均拒绝创建 Run。
-3. **Given** 合法需求和风格，**When** 开始进化，**Then** 全流程只创建一个 `run_id`。
-4. **Given** Run 已开始，**When** 三轮执行，**Then** 轮间人工事件计数保持为零。
-5. **Given** 独立 Verify 检查首轮截图，**When** 发现素材跑题，**Then** 产生带截图和素材引用的结构化 Finding。
-6. **Given** 素材 Finding，**When** TRIAGE，**Then** 系统自主选择 `REGENERATE_ASSET` 或 `BOTH`。
-7. **Given** 重画完成，**When** 下一轮渲染，**Then** 新旧素材 hash 不同且 replacement edge 完整。
-8. **Given** Playwright 点击按钮失败，**When** 生成 Finding，**Then** 保存 trace、失败步骤和当前 build hash。
-9. **Given** 交互 Finding，**When** REPAIR，**Then** 产生代码 diff 和新的 build hash。
-10. **Given** 代码修复完成，**When** REGRESSION，**Then** 对同一交互路径重新执行并保存 verdict。
-11. **Given** 所有 Gate 通过，**When** Controller 终止，**Then** 成功 Run 到达 `ACCEPT`。
-12. **Given** Provider、预算或证据 Gate 失败，**When** Controller 终止，**Then** 负例到达 `ESCALATE` 并保存真实原因。
-13. **Given** 成功 Run，**When** 查看状态，**Then** 显示 11 个实际路径状态而非虚构 12 状态单路径。
-14. **Given** 两个互斥终态的独立 Run，**When** 查看覆盖，**Then** 显示 12/12 状态实现覆盖。
-15. **Given** Manifest 引用 artifact，**When** Validator 运行，**Then** 从磁盘重新计算 hash。
-16. **Given** 事件被删除、乱序或篡改，**When** Validator 运行，**Then** Proof 为 INVALID 且不执行 BPP 同步。
-17. **Given** finding 缺 repair 或 regression，**When** 编译 Claim，**Then** Claim 为 INCOMPLETE。
-18. **Given** 合法 Proof，**When** Projector 首次运行，**Then** 按正确顺序创建 BPP 对象。
-19. **Given** 同一 Run 已同步，**When** Projector 再运行，**Then** 不产生重复对象。
-20. **Given** BPP 在同步中断，**When** 本地 Run 完成，**Then** 记录 outbox 并显示 `PROOF_SYNC_PENDING`。
-21. **Given** BPP 恢复，**When** outbox 重试，**Then** 从最后确认对象继续且最终一致。
-22. **Given** ProofRun FAIL/ERROR，**When** 读取结果，**Then** 页面不显示 VERIFIED/PUBLISHED。
-23. **Given** Run 已终止且 Proof 通过，**When** Owner finalize，**Then** 一次性完成 Claim decision/compile/Snapshot。
-24. **Given** 公开 slug，**When** 未登录浏览器访问，**Then** 可读取公开证据但不能修改原 Run。
-25. **Given** 评委触发 Reverify，**When** EvoForge 完成新尝试，**Then** 追加新证据且旧 TestRun/Snapshot 不变。
-26. **Given** 真实 60 分钟 Run，**When** 打开曲线任一点，**Then** 可反查原始事件、时间和成本记录。
-27. **Given** 服务重启，**When** 恢复 Run，**Then** 从 checkpoint 继续且 requirement hash 不变。
-28. **Given** 浏览器 bundle，**When** 扫描字符串，**Then** 不含 BPP TEAM token、StepFun key 或私有 endpoint。
-29. **Given** 断网，**When** 打开 Demo，**Then** 展示缓存真实 Run 并明确标记 `RECORDED_ACTUAL_RUN`。
-30. **Given** Demo reset 连续执行三次，**When** 每次启动，**Then** 不存在跨 Run 状态污染。
-31. **Given** Agent 根任务展开，**When** 创建第 501 个节点，**Then** 调度器拒绝新 lease。
-32. **Given** 任一 Codex 节点已有 3 个直接子节点，**When** 请求第 4 个，**Then** 调度器拒绝。
-33. **Given** 两个 Writer 请求同一路径，**When** 领取 lease，**Then** 只有一个成功。
-34. **Given** Claude CLI 未证明实际模型，**When** 任务启动，**Then** 该 Provider 不进入可用池。
-35. **Given** 峰值并发低于 500，**When** 生成报告，**Then** 文案输出“500 逻辑任务，实测峰值 N”。
-36. **Given** 105 秒 Demo，**When** 完成，**Then** 全程没有第二产品入口、第二 CTA 或切换叙事。
+1. **[UNPROVEN] Given** 首次访问首页，**When** 页面加载，**Then** 只显示 ForgeProof、两个输入字段和一个主 CTA。
+2. **[UNPROVEN] Given** 需求超过 100 字，**When** 提交，**Then** 前端和服务端均拒绝创建 Run。
+3. **[PASS] Given** 合法需求和风格，**When** 开始进化，**Then** 全流程只创建一个 `run_id`。
+4. **[BLOCKED] Given** Run 已开始，**When** 三轮执行，**Then** 轮间人工事件计数保持为零。
+5. **[BLOCKED] Given** 独立 Verify 检查首轮截图，**When** 发现素材跑题，**Then** 产生带截图和素材引用的结构化 Finding。
+6. **[BLOCKED] Given** 素材 Finding，**When** TRIAGE，**Then** 系统自主选择 `REGENERATE_ASSET` 或 `BOTH`。
+7. **[BLOCKED] Given** 重画完成，**When** 下一轮渲染，**Then** 新旧素材 hash 不同且 replacement edge 完整。
+8. **[BLOCKED] Given** Playwright 点击按钮失败，**When** 生成 Finding，**Then** 保存 trace、失败步骤和当前 build hash。
+9. **[BLOCKED] Given** 交互 Finding，**When** REPAIR，**Then** 产生代码 diff 和新的 build hash。
+10. **[BLOCKED] Given** 代码修复完成，**When** REGRESSION，**Then** 对同一交互路径重新执行并保存 verdict。
+11. **[BLOCKED] Given** 所有 Gate 通过，**When** Controller 终止，**Then** 成功 Run 到达 `ACCEPT`。
+12. **[BLOCKED] Given** Provider、预算或证据 Gate 失败，**When** Controller 终止，**Then** 负例到达 `ESCALATE` 并保存真实原因。
+13. **[BLOCKED] Given** 成功 Run，**When** 查看状态，**Then** 显示 11 个实际路径状态而非虚构 12 状态单路径。
+14. **[BLOCKED] Given** 两个互斥终态的独立 Run，**When** 查看覆盖，**Then** 显示 12/12 状态实现覆盖。
+15. **[PASS] Given** Manifest 引用 artifact，**When** Validator 运行，**Then** 从磁盘重新计算 hash。
+16. **[PASS] Given** 事件被删除、乱序或篡改，**When** Validator 运行，**Then** Proof 为 INVALID 且不执行 BPP 同步。
+17. **[PASS] Given** finding 缺 repair 或 regression，**When** 编译 Claim，**Then** Claim 为 INCOMPLETE。
+18. **[PASS] Given** 合法 Proof，**When** Projector 首次运行，**Then** 按正确顺序创建 BPP 对象。
+19. **[PASS] Given** 同一 Run 已同步，**When** Projector 再运行，**Then** 不产生重复对象。
+20. **[PASS] Given** BPP 在同步中断，**When** 本地 Run 完成，**Then** 记录 outbox 并显示 `PROOF_SYNC_PENDING`。
+21. **[PASS] Given** BPP 恢复，**When** outbox 重试，**Then** 从最后确认对象继续且最终一致。
+22. **[PASS] Given** ProofRun FAIL/ERROR，**When** 读取结果，**Then** 页面不显示 VERIFIED/PUBLISHED。
+23. **[PASS] Given** Run 已终止且 Proof 通过，**When** Owner finalize，**Then** 一次性完成 Claim decision/compile/Snapshot。
+24. **[UNPROVEN] Given** 公开 slug，**When** 未登录浏览器访问，**Then** 可读取公开证据但不能修改原 Run。
+25. **[BLOCKED] Given** 评委触发 Reverify，**When** EvoForge 完成新尝试，**Then** 追加新证据且旧 TestRun/Snapshot 不变。
+26. **[BLOCKED] Given** 真实 60 分钟 Run，**When** 打开曲线任一点，**Then** 可反查原始事件、时间和成本记录。
+27. **[BLOCKED] Given** 服务重启，**When** 恢复 Run，**Then** 从 checkpoint 继续且 requirement hash 不变。
+28. **[PASS] Given** 浏览器 bundle，**When** 扫描字符串，**Then** 不含 BPP TEAM token、StepFun key 或私有 endpoint。
+29. **[BLOCKED] Given** 断网，**When** 打开 Demo，**Then** 展示缓存真实 Run 并明确标记 `RECORDED_ACTUAL_RUN`。
+30. **[FAIL] Given** Demo reset 连续执行三次，**When** 每次启动，**Then** 不存在跨 Run 状态污染。
+31. **[PASS] Given** Agent 根任务展开，**When** 创建第 501 个节点，**Then** 调度器拒绝新 lease。
+32. **[PASS] Given** 任一 Codex 节点已有 3 个直接子节点，**When** 请求第 4 个，**Then** 调度器拒绝。
+33. **[PASS] Given** 两个 Writer 请求同一路径，**When** 领取 lease，**Then** 只有一个成功。
+34. **[PASS] Given** Claude CLI 未证明实际模型，**When** 任务启动，**Then** 该 Provider 不进入可用池。
+35. **[UNPROVEN] Given** 峰值并发低于 500，**When** 生成报告，**Then** 文案输出“500 逻辑任务，实测峰值 N”。
+36. **[UNPROVEN] Given** 105 秒 Demo，**When** 完成，**Then** 全程没有第二产品入口、第二 CTA 或切换叙事。
 
 ## 6. Phase B 发布 Gate
 
@@ -138,3 +138,24 @@
 - 篡改、断网、重启和 token 测试通过。
 - 三次 reset、一次冷启动、一次预录回放通过。
 - README、启动命令和证据索引可从干净 clone 复现。
+
+## 7. 机器可核查状态索引
+
+本节状态来自基线 `266c47a14b44a372a9e10eaf8fc83a8eb63f1116` 上的实际命令与仓库文件，不把 `OFFLINE_FIXTURE` 提升为真实运行证据。逐条命令、路径、阻断依赖和风险见 [`evidence/index.md`](../evidence/index.md)，机器读取 [`evidence/index.json`](../evidence/index.json)。
+
+状态只允许以下五种值：
+
+- `PASS`：条目要求已由引用命令或不可变文件证据满足。
+- `FAIL`：已执行或已检查，且条目要求未满足。
+- `UNPROVEN`：当前没有足够证据下结论。
+- `BLOCKED`：存在明确前置依赖，当前无法完成该验收。
+- `待官方确认`：只能由赛事官方书面规则确定。
+
+当前 Given/When/Then 汇总：
+
+| 阶段 | PASS | FAIL | UNPROVEN | BLOCKED | 发布结论 |
+|---|---:|---:|---:|---:|---|
+| Phase A 条目 | 15 | 1 | 5 | 0 | **FAIL**：`GWT-30` 未满足，且 `GWT-01/02/24/35/36` 缺可复验证据 |
+| Phase B 条目 | 0 | 0 | 0 | 15 | **BLOCKED**：`SOURCE_LOCK.json` 的 `completionRevision` 仍为 `null` |
+
+额外的基线 P0：Windows worktree 将 production Fixture 的 `*.js/*.svg/*.patch` 检出为 CRLF，导致 byte/hash 用例失败。该条目记录为 `A-FIXTURE-01 = FAIL`；本 Writer 未绕过 Validator、未修改 Fixture、未重算 Manifest。

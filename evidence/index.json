@@ -1,0 +1,403 @@
+{
+  "schemaVersion": "forgeproof.acceptance-index.v1",
+  "baseRevision": "266c47a14b44a372a9e10eaf8fc83a8eb63f1116",
+  "branch": "codex/phase-a-acceptance-index",
+  "generatedAt": "2026-07-25T07:55:21.5869761Z",
+  "allowedStatuses": [
+    "PASS",
+    "FAIL",
+    "UNPROVEN",
+    "BLOCKED",
+    "待官方确认"
+  ],
+  "truthSnapshot": {
+    "evoforgeObservedRevision": "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902",
+    "evoforgeCompletionRevision": null,
+    "evoforgeImplementationStatus": "CANDIDATE_8_OF_12",
+    "evoforgeTestResult": {
+      "passed": 220,
+      "failed": 32,
+      "total": 252,
+      "status": "FAIL"
+    },
+    "acceptRepresentable": false,
+    "integrationMode": "OFFLINE_FIXTURE",
+    "stepFunCredential": {
+      "valuePresentInRepository": false,
+      "rotationRequired": true,
+      "status": "BLOCKED"
+    },
+    "phaseAConclusion": "FAIL",
+    "phaseBConclusion": "BLOCKED"
+  },
+  "task": {
+    "taskId": "acceptance-index",
+    "provider": "codex",
+    "reportedModel": "gpt-5.6-sol",
+    "startedAt": "2026-07-25T07:46:43.7404329Z",
+    "completedAt": "2026-07-25T08:07:34.1694560Z",
+    "filesRead": [
+      "AGENTS.md",
+      "SOURCE_LOCK.json",
+      "docs/00-scope-and-assumptions.md",
+      "docs/07-five-hour-runbook.md",
+      "docs/08-testing-and-acceptance.md",
+      "docs/09-track-compliance.md",
+      "README.md",
+      "package.json",
+      "evidence/tasks/phase-a-core.json",
+      "scripts/validate-spec.mjs",
+      "scripts/secret-scan.mjs",
+      "tests/core.test.ts",
+      "tests/bpp-sync.test.ts",
+      "tests/gateway.test.ts",
+      "tests/orchestrator.test.ts",
+      "tests/security.test.ts",
+      "E:/documents/evoforge-completion-audit-f7f0259/README.md",
+      "E:/documents/evoforge-completion-audit-f7f0259/package.json",
+      "E:/documents/evoforge-completion-audit-f7f0259/docs/ARCHITECTURE.md",
+      "E:/documents/evoforge-completion-audit-f7f0259/docs/STATE-MACHINE.md",
+      "E:/documents/evoforge-completion-audit-f7f0259/docs/real-verify-smoke.md"
+    ],
+    "filesChanged": [
+      "docs/08-testing-and-acceptance.md",
+      "docs/09-track-compliance.md",
+      "evidence/index.md",
+      "evidence/index.json"
+    ],
+    "outputHashAlgorithm": "sha256 of UTF-8 JSON after deleting task.outputHash and serializing with JSON.stringify(value, null, 2) plus LF",
+    "outputHash": "5bbf4a200ea0ee8a68f8a79f567567071eb54fb73e283a61f9545d161d451191"
+  },
+  "commands": [
+    {
+      "id": "CMD-01",
+      "command": "git status --short --branch && git rev-parse HEAD",
+      "cwd": "E:/documents/forgeproof",
+      "status": "PASS",
+      "summary": "main checkout clean; HEAD ffe6798a44874a6c155e60d80e5c8fb1f38f0017"
+    },
+    {
+      "id": "CMD-02",
+      "command": "git worktree add -b codex/phase-a-acceptance-index E:/documents/forgeproof-worktrees/acceptance-index 266c47a14b44a372a9e10eaf8fc83a8eb63f1116",
+      "cwd": "E:/documents/forgeproof",
+      "status": "PASS",
+      "summary": "isolated worktree created at the requested base revision"
+    },
+    {
+      "id": "CMD-03",
+      "command": "npm ci",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "PASS",
+      "summary": "14 packages installed; 0 vulnerabilities"
+    },
+    {
+      "id": "CMD-04",
+      "command": "node --import tsx --test tests/core.test.ts tests/bpp-sync.test.ts tests/gateway.test.ts tests/orchestrator.test.ts tests/security.test.ts",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "FAIL",
+      "summary": "pre-install attempt: tsx missing; no assertions executed"
+    },
+    {
+      "id": "CMD-05",
+      "command": "node --import tsx --test tests/core.test.ts tests/bpp-sync.test.ts tests/gateway.test.ts tests/orchestrator.test.ts tests/security.test.ts",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "FAIL",
+      "summary": "53 passed, 1 failed, 54 total; only failure is committed production Fixture byte/hash validity after CRLF checkout"
+    },
+    {
+      "id": "CMD-06",
+      "command": "npm test",
+      "cwd": "E:/documents/evoforge-completion-audit-f7f0259",
+      "status": "FAIL",
+      "summary": "PowerShell cannot execute the package script's POSIX NODE_ENV assignment"
+    },
+    {
+      "id": "CMD-07",
+      "command": "$env:NODE_ENV='test'; node --import tsx --test tests/*.test.ts",
+      "cwd": "E:/documents/evoforge-completion-audit-f7f0259",
+      "status": "FAIL",
+      "summary": "220 passed, 32 failed, 252 total; failures include missing ffmpeg and browser/media-dependent checks"
+    },
+    {
+      "id": "CMD-08",
+      "command": "npm run typecheck",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "PASS",
+      "summary": "tsc --noEmit completed successfully"
+    },
+    {
+      "id": "CMD-09",
+      "command": "npm test",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "FAIL",
+      "summary": "schema, semantic and Markdown link checks passed; unit tests 53 passed, 1 failed, 54 total; only failure is committed production Fixture byte/hash validity after CRLF checkout"
+    },
+    {
+      "id": "CMD-10",
+      "command": "node scripts/secret-scan.mjs .",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "PASS",
+      "summary": "88 text files scanned; 0 findings; 0 evidence binaries skipped"
+    },
+    {
+      "id": "CMD-11",
+      "command": "PowerShell ConvertFrom-Json status, ID, evidence and blocker integrity check",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "PASS",
+      "summary": "75 unique acceptance items; all statuses, evidence references and blocker references valid"
+    },
+    {
+      "id": "CMD-12",
+      "command": "git diff --check",
+      "cwd": "E:/documents/forgeproof-worktrees/acceptance-index",
+      "status": "PASS",
+      "summary": "no whitespace errors"
+    }
+  ],
+  "evidenceSources": {
+    "EV-BASE": {
+      "type": "command",
+      "commandId": "CMD-02"
+    },
+    "EV-LOCK": {
+      "type": "file",
+      "path": "SOURCE_LOCK.json"
+    },
+    "EV-UPSTREAM-HEAD": {
+      "type": "command",
+      "command": "git rev-parse HEAD",
+      "cwd": "E:/documents/evoforge-completion-audit-f7f0259",
+      "result": "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902"
+    },
+    "EV-UPSTREAM-TEST": {
+      "type": "command",
+      "commandId": "CMD-07"
+    },
+    "EV-UPSTREAM-ACCEPT": {
+      "type": "file",
+      "path": "E:/documents/evoforge-completion-audit-f7f0259/docs/STATE-MACHINE.md",
+      "locator": "ACCEPT is structurally non-representable"
+    },
+    "EV-KEY-ROTATION": {
+      "type": "file",
+      "path": "E:/documents/evoforge-completion-audit-f7f0259/docs/real-verify-smoke.md",
+      "locator": "lines 57-60: credential must be rotated; value absent from repository"
+    },
+    "EV-TARGETED": {
+      "type": "command",
+      "commandId": "CMD-05"
+    },
+    "EV-CORE": {
+      "type": "file",
+      "path": "tests/core.test.ts"
+    },
+    "EV-BPP": {
+      "type": "file",
+      "path": "tests/bpp-sync.test.ts"
+    },
+    "EV-GATEWAY": {
+      "type": "file",
+      "path": "tests/gateway.test.ts"
+    },
+    "EV-ORCHESTRATOR": {
+      "type": "file",
+      "path": "tests/orchestrator.test.ts"
+    },
+    "EV-SECURITY": {
+      "type": "file",
+      "path": "tests/security.test.ts"
+    },
+    "EV-SECRET-SCAN": {
+      "type": "command",
+      "commandId": "CMD-10"
+    },
+    "EV-PACKAGE": {
+      "type": "file",
+      "path": "package.json"
+    },
+    "EV-SHELL": {
+      "type": "path",
+      "path": "apps/forgeproof-shell/public/"
+    }
+  },
+  "phaseGates": [
+    {
+      "id": "A-SOURCE-01",
+      "phase": "A",
+      "criterion": "Source revisions and OFFLINE_FIXTURE truth boundary are pinned",
+      "status": "PASS",
+      "evidence": ["EV-LOCK", "EV-SECURITY"]
+    },
+    {
+      "id": "A-FIXTURE-01",
+      "phase": "A",
+      "criterion": "Committed production Fixture bytes match the Manifest hashes on Windows checkout",
+      "status": "FAIL",
+      "evidence": ["EV-TARGETED", "EV-CORE"],
+      "note": "Known P0: *.js/*.svg/*.patch are checked out as CRLF. Validator and Manifest were not bypassed or rewritten."
+    },
+    {
+      "id": "A-OPS-01",
+      "phase": "A",
+      "criterion": "Documented install, verify, reset, dev and demo commands exist",
+      "status": "FAIL",
+      "evidence": ["EV-PACKAGE"],
+      "note": "package.json has test/typecheck/validate/verify only; no forgeproof:install/reset/dev/demo scripts."
+    },
+    {
+      "id": "A-E2E-01",
+      "phase": "A",
+      "criterion": "Offline browser E2E, three reset cycles and cold start are reproducible",
+      "status": "UNPROVEN",
+      "evidence": ["EV-PACKAGE", "EV-SHELL"]
+    },
+    {
+      "id": "A-SECURITY-01",
+      "phase": "A",
+      "criterion": "Repository and browser assets contain no committed secret",
+      "status": "PASS",
+      "evidence": ["EV-TARGETED", "EV-SECURITY", "EV-SECRET-SCAN"]
+    },
+    {
+      "id": "A-OVERALL",
+      "phase": "A",
+      "criterion": "All Phase A development gates pass",
+      "status": "FAIL",
+      "evidence": ["EV-TARGETED", "EV-PACKAGE"],
+      "blockedBy": ["A-FIXTURE-01", "A-OPS-01", "A-E2E-01"]
+    },
+    {
+      "id": "B-SOURCE-01",
+      "phase": "B",
+      "criterion": "A real EvoForge completion revision is pinned",
+      "status": "BLOCKED",
+      "evidence": ["EV-LOCK", "EV-UPSTREAM-HEAD"],
+      "note": "completionRevision is null."
+    },
+    {
+      "id": "B-UPSTREAM-TEST-01",
+      "phase": "B",
+      "criterion": "The pinned EvoForge suite passes completely",
+      "status": "FAIL",
+      "evidence": ["EV-UPSTREAM-TEST"],
+      "note": "220/252 passed; 32 failed."
+    },
+    {
+      "id": "B-KEY-01",
+      "phase": "B",
+      "criterion": "The compromised StepFun credential is rotated and rotation evidence is attached",
+      "status": "BLOCKED",
+      "evidence": ["EV-KEY-ROTATION"],
+      "note": "Secret scan PASS does not prove external rotation."
+    },
+    {
+      "id": "B-LIVE-01",
+      "phase": "B",
+      "criterion": "LiveEvoRunSource is enabled against the completion revision",
+      "status": "BLOCKED",
+      "evidence": ["EV-LOCK", "EV-CORE"],
+      "blockedBy": ["B-SOURCE-01"]
+    },
+    {
+      "id": "B-ACCEPT-01",
+      "phase": "B",
+      "criterion": "A real ACCEPT run is representable and attached",
+      "status": "BLOCKED",
+      "evidence": ["EV-UPSTREAM-ACCEPT", "EV-LOCK"],
+      "blockedBy": ["B-SOURCE-01"]
+    },
+    {
+      "id": "B-RUN-EVIDENCE-01",
+      "phase": "B",
+      "criterion": "Real three-round, ESCALATE, asset redraw, code repair, 60-minute and replay evidence is attached",
+      "status": "BLOCKED",
+      "evidence": ["EV-LOCK"],
+      "blockedBy": ["B-SOURCE-01", "B-LIVE-01", "B-ACCEPT-01"]
+    },
+    {
+      "id": "B-OVERALL",
+      "phase": "B",
+      "criterion": "All Phase B release gates pass",
+      "status": "BLOCKED",
+      "evidence": ["EV-LOCK", "EV-UPSTREAM-TEST", "EV-KEY-ROTATION"],
+      "blockedBy": ["B-SOURCE-01", "B-UPSTREAM-TEST-01", "B-KEY-01", "B-RUN-EVIDENCE-01"]
+    }
+  ],
+  "givenWhenThen": [
+    {"id": "GWT-01", "phase": "A", "status": "UNPROVEN", "criterion": "Homepage shows only ForgeProof, two inputs and one primary CTA", "evidence": ["EV-SHELL"]},
+    {"id": "GWT-02", "phase": "A", "status": "UNPROVEN", "criterion": "Client and server both reject requirements over 100 characters", "evidence": ["EV-GATEWAY"], "note": "Server behavior passed; browser behavior has no executed evidence."},
+    {"id": "GWT-03", "phase": "A", "status": "PASS", "criterion": "One run_id is preserved through the Fixture flow", "evidence": ["EV-TARGETED", "EV-CORE"]},
+    {"id": "GWT-04", "phase": "B", "status": "BLOCKED", "criterion": "Three real rounds contain zero between-round human events", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-05", "phase": "B", "status": "BLOCKED", "criterion": "Independent Verify produces a screenshot-bound asset Finding", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-06", "phase": "B", "status": "BLOCKED", "criterion": "TRIAGE independently selects REGENERATE_ASSET or BOTH", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-07", "phase": "B", "status": "BLOCKED", "criterion": "A real redraw changes the asset hash and preserves replacement linkage", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-08", "phase": "B", "status": "BLOCKED", "criterion": "A real browser failure stores trace, failing step and build hash", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-09", "phase": "B", "status": "BLOCKED", "criterion": "A real interaction repair produces a diff and new build hash", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-10", "phase": "B", "status": "BLOCKED", "criterion": "Regression reruns the same interaction path and stores its verdict", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-11", "phase": "B", "status": "BLOCKED", "criterion": "A real successful run reaches ACCEPT", "evidence": ["EV-UPSTREAM-ACCEPT"], "blockedBy": ["B-ACCEPT-01"]},
+    {"id": "GWT-12", "phase": "B", "status": "BLOCKED", "criterion": "An independent real negative run reaches ESCALATE with the real reason", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-13", "phase": "B", "status": "BLOCKED", "criterion": "The successful path reports 11 actually visited states", "evidence": ["EV-UPSTREAM-ACCEPT"], "blockedBy": ["B-ACCEPT-01"]},
+    {"id": "GWT-14", "phase": "B", "status": "BLOCKED", "criterion": "Independent terminal runs prove 12 of 12 implemented state coverage", "evidence": ["EV-UPSTREAM-ACCEPT"], "blockedBy": ["B-ACCEPT-01"]},
+    {"id": "GWT-15", "phase": "A", "status": "PASS", "criterion": "Validator recomputes referenced artifact hashes from disk", "evidence": ["EV-TARGETED", "EV-CORE"]},
+    {"id": "GWT-16", "phase": "A", "status": "PASS", "criterion": "Deleted, reordered or tampered events produce INVALID and suppress BPP sync", "evidence": ["EV-TARGETED", "EV-CORE", "EV-BPP"]},
+    {"id": "GWT-17", "phase": "A", "status": "PASS", "criterion": "Missing repair or regression makes the claim INCOMPLETE", "evidence": ["EV-TARGETED", "EV-CORE"]},
+    {"id": "GWT-18", "phase": "A", "status": "PASS", "criterion": "Projector creates BPP objects in dependency order", "evidence": ["EV-TARGETED", "EV-BPP"]},
+    {"id": "GWT-19", "phase": "A", "status": "PASS", "criterion": "Projector replay creates no duplicate objects", "evidence": ["EV-TARGETED", "EV-BPP"]},
+    {"id": "GWT-20", "phase": "A", "status": "PASS", "criterion": "Interrupted BPP synchronization remains visible in the outbox", "evidence": ["EV-TARGETED", "EV-BPP"]},
+    {"id": "GWT-21", "phase": "A", "status": "PASS", "criterion": "Outbox resumes after recovery without replaying acknowledged objects", "evidence": ["EV-TARGETED", "EV-BPP"]},
+    {"id": "GWT-22", "phase": "A", "status": "PASS", "criterion": "Failed or incomplete proof does not appear published", "evidence": ["EV-TARGETED", "EV-GATEWAY", "EV-BPP"]},
+    {"id": "GWT-23", "phase": "A", "status": "PASS", "criterion": "Finalize is fail-closed and projection identity is idempotent", "evidence": ["EV-TARGETED", "EV-GATEWAY", "EV-BPP"]},
+    {"id": "GWT-24", "phase": "A", "status": "UNPROVEN", "criterion": "Anonymous public slug is readable and cannot mutate the source run", "evidence": ["EV-GATEWAY"]},
+    {"id": "GWT-25", "phase": "B", "status": "BLOCKED", "criterion": "Reverify appends new evidence without changing old TestRun or Snapshot", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-26", "phase": "B", "status": "BLOCKED", "criterion": "Every point in a real 60-minute curve resolves to raw event, time and cost", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-27", "phase": "B", "status": "BLOCKED", "criterion": "A real run resumes from checkpoint without requirement hash drift", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-28", "phase": "A", "status": "PASS", "criterion": "Browser and repository scans contain no BPP token, StepFun key or private endpoint", "evidence": ["EV-TARGETED", "EV-SECURITY", "EV-SECRET-SCAN"]},
+    {"id": "GWT-29", "phase": "B", "status": "BLOCKED", "criterion": "Offline Demo replays a cached real run labeled RECORDED_ACTUAL_RUN", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "GWT-30", "phase": "A", "status": "FAIL", "criterion": "Three Demo resets complete without cross-run contamination", "evidence": ["EV-PACKAGE", "EV-GATEWAY"], "note": "No reset script exists; gateway reset is disabled by default."},
+    {"id": "GWT-31", "phase": "A", "status": "PASS", "criterion": "The 501st logical node is rejected", "evidence": ["EV-TARGETED", "EV-ORCHESTRATOR"]},
+    {"id": "GWT-32", "phase": "A", "status": "PASS", "criterion": "A fourth direct Codex child is rejected", "evidence": ["EV-TARGETED", "EV-ORCHESTRATOR"]},
+    {"id": "GWT-33", "phase": "A", "status": "PASS", "criterion": "Overlapping Writer paths receive only one lease", "evidence": ["EV-TARGETED", "EV-ORCHESTRATOR"]},
+    {"id": "GWT-34", "phase": "A", "status": "PASS", "criterion": "An unproven provider or model is excluded from scheduling", "evidence": ["EV-TARGETED", "EV-ORCHESTRATOR"]},
+    {"id": "GWT-35", "phase": "A", "status": "UNPROVEN", "criterion": "Measured concurrency is reported as 500 logical tasks and actual peak N", "evidence": ["EV-ORCHESTRATOR"], "note": "No overlap report is attached."},
+    {"id": "GWT-36", "phase": "A", "status": "UNPROVEN", "criterion": "The 105-second Demo contains no second entry, CTA or narrative switch", "evidence": ["EV-SHELL"], "note": "No executed 105-second Demo evidence is attached."}
+  ],
+  "trackRequirements": [
+    {"id": "TRACK-STEP-01", "track": "StepFun", "status": "UNPROVEN", "criterion": "At most 100 characters plus one style sentence", "evidence": ["EV-GATEWAY"], "note": "Phase A server structure passed; no live track recording exists."},
+    {"id": "TRACK-STEP-02", "track": "StepFun", "status": "BLOCKED", "criterion": "Real frontend generation with per-round build hashes", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-03", "track": "StepFun", "status": "BLOCKED", "criterion": "Real asset generation or search ledger", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-04", "track": "StepFun", "status": "BLOCKED", "criterion": "Independent Verify identity and call evidence", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-05", "track": "StepFun", "status": "BLOCKED", "criterion": "Real multimodal screenshot understanding", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-06", "track": "StepFun", "status": "BLOCKED", "criterion": "Real asset relevance or style rejection and redraw", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-07", "track": "StepFun", "status": "BLOCKED", "criterion": "Real browser interaction trace and regression", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-08", "track": "StepFun", "status": "BLOCKED", "criterion": "Autonomous code repair or asset redraw", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-09", "track": "StepFun", "status": "BLOCKED", "criterion": "At least three unattended rounds", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-10", "track": "StepFun", "status": "BLOCKED", "criterion": "At least 60 minutes of raw unattended evidence", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-11", "track": "StepFun", "status": "UNPROVEN", "criterion": "Two real long-horizon engineering problems are solved", "evidence": []},
+    {"id": "TRACK-STEP-12", "track": "StepFun", "status": "UNPROVEN", "criterion": "Final webpage is operable on site", "evidence": ["EV-SHELL"]},
+    {"id": "TRACK-STEP-13", "track": "StepFun", "status": "BLOCKED", "criterion": "Complete real iteration trail", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-14", "track": "StepFun", "status": "BLOCKED", "criterion": "Real image generation call and cost summary", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-15", "track": "StepFun", "status": "BLOCKED", "criterion": "Hidden-card blind test through the same live entry", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-STEP-16", "track": "StepFun", "status": "FAIL", "criterion": "One-command run and a video no longer than three minutes", "evidence": ["EV-PACKAGE"], "note": "Required run/reset/dev/demo scripts and video evidence are absent."},
+    {"id": "TRACK-YOUTH-01", "track": "Youth", "status": "UNPROVEN", "criterion": "Creator identity, experience and difficulties are confirmed by the creator", "evidence": []},
+    {"id": "TRACK-YOUTH-02", "track": "Youth", "status": "UNPROVEN", "criterion": "A real creator dogfooding run and retrospective are attached", "evidence": []},
+    {"id": "TRACK-YOUTH-03", "track": "Youth", "status": "UNPROVEN", "criterion": "Real peer Builder feedback is attached verbatim", "evidence": []},
+    {"id": "TRACK-YOUTH-04", "track": "Youth", "status": "BLOCKED", "criterion": "Real three-round, dual repair, long-run and unified Proof completion evidence exists", "evidence": ["EV-LOCK"], "blockedBy": ["B-SOURCE-01"]},
+    {"id": "TRACK-YOUTH-05", "track": "Youth", "status": "UNPROVEN", "criterion": "Real post-2010 child or guardian trial evidence exists", "evidence": []}
+  ],
+  "officialConfirmations": [
+    {"id": "OFFICIAL-01", "status": "待官方确认", "question": "Can one project enter both tracks?", "evidence": []},
+    {"id": "OFFICIAL-02", "status": "待官方确认", "question": "How are primary, secondary or multiple tracks submitted?", "evidence": []},
+    {"id": "OFFICIAL-03", "status": "待官方确认", "question": "How are pre-competition code and existing repositories treated?", "evidence": []},
+    {"id": "OFFICIAL-04", "status": "待官方确认", "question": "What are the subtree, submodule or API requirements for two existing repositories?", "evidence": []},
+    {"id": "OFFICIAL-05", "status": "待官方确认", "question": "What are the commit, video, deployment and final submission deadlines?", "evidence": []}
+  ],
+  "risks": [
+    "Phase A is not development-ready on this Windows checkout because production Fixture byte hashes fail after CRLF conversion.",
+    "Phase A lacks runnable reset/dev/demo commands and executed offline E2E evidence.",
+    "EvoForge completionRevision is null, so all live Phase B claims remain blocked.",
+    "EvoForge f7f0259 passes 220 of 252 tests in the observed environment; 32 failures prevent a clean upstream gate.",
+    "The StepFun credential used for the upstream smoke was exposed in chat and must be rotated; repository secret scans do not prove external rotation.",
+    "ACCEPT is structurally non-representable at f7f0259.",
+    "Dual-track and pre-existing-code rules remain pending official written confirmation."
+  ]
+}
