@@ -2,9 +2,13 @@
 
 ## 界面预览
 
-### ForgeProof 主前端
+### ForgeProof 主前端（EvoForge Q4）
 
-![ForgeProof 主前端](screenshots/forgeproof-home.png)
+![ForgeProof 主前端](screenshots/forgeproof-dashboard.png)
+
+<p align="center">
+  <img src="screenshots/forgeproof-dashboard-mobile.png" width="360" alt="ForgeProof 主前端移动版" />
+</p>
 
 ### ForgeProof 运行证据
 
@@ -22,7 +26,7 @@
 
 ForgeProof 是一个证据驱动的自主前端交付系统。用户提交需求卡与视觉风格后，系统将生成、渲染、验证、修复、回归和交付组织为同一个 `run_id`，并把运行事件、产物哈希、验证结果、恢复记录与 Build Passport 投影汇总到统一结果页。
 
-主前端源码位于 `apps/forgeproof-shell/public/`，包含首页、Run、统一结果、公开验证、Demo reset 与 recorded evidence 视图。
+主前端源码位于 `apps/evoforge-q4-frontend/`，提供 Overview、Status、Log、Runs、Run Detail、State Machine、Gate、Canary 与 About 视图。前端使用统一数据适配层，全部后端契约集中在 `src/api/endpoints.ts`。
 
 仓库内包含一套可直接运行的生成前端「通感」，提供画笔与声音的双向映射、颜色音色映射、多声部播放、音频分析与往返重建交互。
 
@@ -79,7 +83,8 @@ flowchart LR
 
 ```text
 apps/
-  forgeproof-shell/       ForgeProof 单一产品界面
+  evoforge-q4-frontend/   Vue 3 主前端与 HTTP adapter
+  forgeproof-shell/       ForgeProof runtime 集成界面
   synesthesia/            通感生成前端
 packages/
   contracts/              Manifest、Proof 与任务契约
@@ -94,8 +99,9 @@ tests/                    Unit、Integration、E2E 与对抗测试
 
 ## 技术栈
 
-- TypeScript 5.9、Node.js 24、原生 ES Modules
-- 原生 HTML、CSS、JavaScript、Canvas 与 Web Audio API
+- Vue 3、Vite 8、TypeScript、Pinia、vue-router 与 SCSS
+- TypeScript 5.9、Node.js 24 与原生 ES Modules
+- 通感生成前端使用原生 HTML、CSS、JavaScript、Canvas 与 Web Audio API
 - Playwright Chromium 桌面与移动端 E2E
 - AJV JSON Schema、Canonical JSON、SHA-256 事件链
 - Node HTTP Runtime、持久化 Journal、Outbox 与 SSE
@@ -103,7 +109,27 @@ tests/                    Unit、Integration、E2E 与对抗测试
 
 ## 快速开始
 
-环境要求：Node.js 24+、npm。
+环境要求：Node.js 24+、pnpm、npm。
+
+启动 ForgeProof 主前端：
+
+```powershell
+cd apps/evoforge-q4-frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+主前端默认地址：`http://127.0.0.1:5173`
+
+生产构建：
+
+```powershell
+pnpm build
+```
+
+主前端默认使用内置数据运行。连接 HTTP adapter 时，在 `.env` 中设置 `VITE_USE_MOCK=false` 与 `VITE_API_BASE=http://localhost:8787`，然后另行运行 `pnpm serve`。
+
+启动 ForgeProof runtime、证据链与验证服务：
 
 ```powershell
 npm run forgeproof:install
@@ -111,7 +137,7 @@ npm run forgeproof:verify
 npm run forgeproof:dev
 ```
 
-ForgeProof 默认地址：`http://127.0.0.1:4174`
+ForgeProof runtime 默认地址：`http://127.0.0.1:4174`
 
 启动生成前端：
 
@@ -133,6 +159,10 @@ npm run forgeproof:demo
 ```
 
 ## API
+
+主前端的唯一接口注册表是 `apps/evoforge-q4-frontend/src/api/endpoints.ts`，统一声明 `/runs`、`/runs/:runId`、事件流、产物、状态机、Gate、Canary、Status 与结构化日志接口。修改服务地址或路由时只需调整该注册表和环境变量。
+
+ForgeProof runtime API：
 
 | 路径 | 用途 |
 |---|---|

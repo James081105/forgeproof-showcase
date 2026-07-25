@@ -1,0 +1,143 @@
+// ==========================================================================
+// EvoForge Q4 - decoration mixins & utilities
+// 8-bit cross + dot matrix, kept restrained. Use sparingly: the backdrop is
+// dotted, cards get bracket corners and a cross accent, terminal panels get a
+// faint scanline. Nothing glows.
+// ==========================================================================
+@use 'tokens' as *;
+
+// --- dot-matrix backdrop ---------------------------------------------------
+// A field of single-pixel dots on a regular grid. Low opacity so it reads as
+// texture, not pattern.
+@mixin dot-grid($size: 22px, $dot: 1px, $color: rgba(230, 237, 243, 0.045)) {
+  background-image: radial-gradient(circle, $color $dot, transparent $dot);
+  background-size: $size $size;
+  background-position: 0 0;
+}
+
+// --- cross `+` markers ----------------------------------------------------
+// A single `+` at the top-left corner via one ::before (keeps ::after free for
+// scanlines etc.). Pass size (arm length), thickness, color, and corner.
+@mixin cross-accent(
+  $size: 7px,
+  $thick: 1px,
+  $color: $border-strong,
+  $corner: 'tl'
+) {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    width: $size;
+    height: $size;
+    pointer-events: none;
+    // a `+` = horizontal bar + vertical bar
+    background-image:
+      linear-gradient($color, $color),
+      linear-gradient($color, $color);
+    background-repeat: no-repeat;
+    background-position: center center, center center;
+    background-size: $size $thick, $thick $size;
+    @if $corner == 'tl' {
+      top: -#{$thick};
+      left: -#{$thick};
+    } @else if $corner == 'tr' {
+      top: -#{$thick};
+      right: -#{$thick};
+    } @else if $corner == 'bl' {
+      bottom: -#{$thick};
+      left: -#{$thick};
+    } @else if $corner == 'br' {
+      bottom: -#{$thick};
+      right: -#{$thick};
+    }
+  }
+}
+
+// --- bracket frame ---------------------------------------------------------
+// `[ ]` corner brackets - all four corners drawn in a single ::before via four
+// background layers. Reads as a HUD frame without a full rectangle.
+@mixin bracket-frame($len: 9px, $thick: 1px, $color: $border, $inset: -1px) {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: $inset;
+    pointer-events: none;
+    background:
+      linear-gradient($color, $color) top left / $len $thick no-repeat,
+      linear-gradient($color, $color) top left / $thick $len no-repeat,
+      linear-gradient($color, $color) top right / $len $thick no-repeat,
+      linear-gradient($color, $color) top right / $thick $len no-repeat,
+      linear-gradient($color, $color) bottom left / $len $thick no-repeat,
+      linear-gradient($color, $color) bottom left / $thick $len no-repeat,
+      linear-gradient($color, $color) bottom right / $len $thick no-repeat,
+      linear-gradient($color, $color) bottom right / $thick $len no-repeat;
+  }
+}
+
+// --- dotted hairline divider (the dot-matrix `--- · --- · ---`) ----------
+@mixin hairline-dotted($color: $border) {
+  border: 0;
+  height: 1px;
+  background-image: linear-gradient(
+    to right,
+    $color 0,
+    $color 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+}
+
+// --- scanline overlay ------------------------------------------------------
+// A very faint repeating horizontal line. Applied to a ::after on terminal-ish
+// surfaces only.
+@mixin scanlines($opacity: 0.5, $size: 3px) {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0,
+      rgba(0, 0, 0, 0) #{$size - 1px},
+      rgba(0, 0, 0, $opacity) #{$size - 1px},
+      rgba(0, 0, 0, $opacity) $size
+    );
+    mix-blend-mode: overlay;
+    z-index: $z-scan;
+  }
+}
+
+// --- pixel-corner notch (clip a single corner for a chunky 8-bit cut) -----
+@mixin notch($corner: 'tl', $size: 8px) {
+  $map: (
+    'tl': top left,
+    'tr': top right,
+    'bl': bottom left,
+    'br': bottom right,
+  );
+  @if $corner == 'tl' {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 #{$size}, #{$size} 0);
+  } @else if $corner == 'tr' {
+    clip-path: polygon(0 0, 100% 0, 100% #{$size}, calc(100% - #{$size}) 0, 0 0);
+    clip-path: polygon(0 0, calc(100% - #{$size}) 0, 100% #{$size}, 100% 100%, 0 100%);
+  } @else if $corner == 'bl' {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, #{$size} 100%, 0 calc(100% - #{$size}));
+  } @else if $corner == 'br' {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - #{$size}) 100%, 0 100%);
+  }
+}
+
+// --- utility classes ------------------------------------------------------
+.dot-grid-bg {
+  @include dot-grid;
+}
+
+.scanlines {
+  position: relative;
+  @include scanlines;
+}

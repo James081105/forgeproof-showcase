@@ -1,0 +1,338 @@
+// ==========================================================================
+// EvoForge Q4 - global component classes
+// Reusable surface primitives. Component-scoped styles live in the .vue files;
+// this file holds the handful of classes used across many views.
+// ==========================================================================
+@use 'tokens' as *;
+@use 'sass:color' as color;
+@use 'decor' as *;
+
+// --- panel (the workhorse card) -------------------------------------------
+.panel {
+  position: relative;
+  background: $bg-elev;
+  border: 1px solid $border;
+  border-radius: $r-sm;
+  padding: $sp-5;
+  &--sunken {
+    background: $bg-sunken;
+  }
+  &--flush {
+    padding: 0;
+  }
+}
+
+// a panel with bracket corners + a cross accent at top-left
+.panel--frame {
+  @include bracket-frame(10px, 1px, $border-strong, -1px);
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $sp-3;
+  margin-bottom: $sp-4;
+  padding-bottom: $sp-3;
+  border-bottom: 1px dashed $border;
+}
+
+.panel__title {
+  font-family: $font-display;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  color: $ink;
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-2;
+}
+
+.panel__eyebrow {
+  font-family: $font-pixel;
+  font-size: 7px;
+  letter-spacing: 0.15em;
+  color: $ink-faint;
+  text-transform: uppercase;
+}
+
+// --- buttons ---------------------------------------------------------------
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-2;
+  font-family: $font-mono;
+  font-weight: 500;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  padding: $sp-2 $sp-4;
+  border: 1px solid $border-strong;
+  border-radius: $r-xs;
+  background: $bg-elev-2;
+  color: $ink;
+  transition: border-color $dur $ease, color $dur $ease, background $dur $ease,
+    transform $dur-fast $ease;
+  &:hover {
+    border-color: $cyan;
+    color: $cyan;
+    background: $bg-elev;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  &--primary {
+    border-color: $green;
+    color: $green;
+    background: $green-soft;
+    &:hover {
+      background: rgba(62, 230, 138, 0.18);
+      color: color.adjust($green, $lightness: 4%);
+      border-color: color.adjust($green, $lightness: 4%);
+    }
+  }
+  &--ghost {
+    background: transparent;
+    border-color: $border;
+  }
+  &--danger {
+    border-color: $pink;
+    color: $pink;
+    background: $pink-soft;
+  }
+}
+
+// --- tag / chip ------------------------------------------------------------
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-1;
+  font-family: $font-mono;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px $sp-2;
+  border: 1px solid $border-strong;
+  border-radius: $r-xs;
+  color: $ink-dim;
+  background: $bg-sunken;
+  &--green {
+    color: $green;
+    border-color: rgba($green, 0.4);
+    background: $green-soft;
+  }
+  &--amber {
+    color: $amber;
+    border-color: rgba($amber, 0.4);
+    background: $amber-soft;
+  }
+  &--pink {
+    color: $pink;
+    border-color: rgba($pink, 0.4);
+    background: $pink-soft;
+  }
+  &--cyan {
+    color: $cyan;
+    border-color: rgba($cyan, 0.4);
+    background: $cyan-soft;
+  }
+}
+
+// --- hash (monospace, truncated, with optional copy affordance) ----------
+.hash {
+  font-family: $font-mono;
+  font-size: 0.82rem;
+  color: $ink-dim;
+  letter-spacing: 0.02em;
+  word-break: break-all;
+  &__full {
+    font-size: 0.74rem;
+  }
+}
+
+// --- kbd / inline code -----------------------------------------------------
+.kbd {
+  font-family: $font-mono;
+  font-size: 0.8em;
+  padding: 1px 6px;
+  border: 1px solid $border-strong;
+  border-bottom-width: 2px;
+  border-radius: $r-xs;
+  background: $bg-sunken;
+  color: $ink;
+}
+
+// --- stat block ------------------------------------------------------------
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  &__label {
+    font-family: $font-pixel;
+    font-size: 7px;
+    letter-spacing: 0.14em;
+    color: $ink-faint;
+    text-transform: uppercase;
+  }
+  &__value {
+    font-family: $font-display;
+    font-size: 1.6rem;
+    color: $ink;
+    line-height: 1;
+  }
+  &__hint {
+    font-size: 0.74rem;
+    color: $ink-faint;
+  }
+}
+
+// --- status dot ------------------------------------------------------------
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: $ink-faint;
+  flex-shrink: 0;
+  &--green {
+    background: $green;
+    box-shadow: 0 0 0 2px rgba($green, 0.18);
+  }
+  &--amber {
+    background: $amber;
+    box-shadow: 0 0 0 2px rgba($amber, 0.18);
+  }
+  &--pink {
+    background: $pink;
+    box-shadow: 0 0 0 2px rgba($pink, 0.18);
+  }
+  &--cyan {
+    background: $cyan;
+    box-shadow: 0 0 0 2px rgba($cyan, 0.18);
+  }
+}
+
+// --- divider with a cross `+` in the middle (signature mark) -------------
+.divider-cross {
+  display: flex;
+  align-items: center;
+  gap: $sp-3;
+  color: $border-strong;
+  &::before,
+  &::after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background-image: linear-gradient(
+      to right,
+      currentColor 0,
+      currentColor 4px,
+      transparent 4px,
+      transparent 8px
+    );
+    background-size: 8px 1px;
+    background-repeat: repeat-x;
+  }
+  &__mark {
+    color: $border-strong;
+    font-family: $font-mono;
+    font-size: 0.8rem;
+    user-select: none;
+  }
+}
+
+// --- section eyebrow (tiny pixel label above a heading) ------------------
+.eyebrow {
+  font-family: $font-pixel;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  color: $cyan;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: $sp-2;
+  &::before {
+    content: '+';
+    color: $cyan;
+  }
+}
+
+// --- monospace data table --------------------------------------------------
+.dtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  th,
+  td {
+    text-align: left;
+    padding: $sp-2 $sp-3;
+    border-bottom: 1px solid $border-faint;
+    vertical-align: top;
+  }
+  th {
+    font-family: $font-pixel;
+    font-size: 7px;
+    letter-spacing: 0.14em;
+    color: $ink-faint;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom-color: $border;
+  }
+  tbody tr:hover {
+    background: $ink-soft;
+  }
+  td.mono {
+    font-family: $font-mono;
+    color: $ink-dim;
+  }
+}
+
+// --- grid helpers ----------------------------------------------------------
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: $sp-4;
+}
+.row {
+  display: flex;
+  gap: $sp-3;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $sp-4;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: $sp-4;
+}
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: $sp-4;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .dtable {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+}

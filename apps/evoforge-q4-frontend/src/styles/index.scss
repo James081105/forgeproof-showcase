@@ -1,0 +1,55 @@
+// ==========================================================================
+// EvoForge Q4 - global stylesheet entry
+// Imported once from main.ts. Order matters: tokens first, then decor mixins,
+// then base reset, then animations, then global component classes.
+// ==========================================================================
+@use 'tokens' as *;
+@use 'decor';
+@use 'base';
+@use 'animations';
+@use 'components';
+
+// page-level layout helpers shared by every view
+.page {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: $sp-6 $gutter $sp-12; // gutter from tokens
+  width: 100%;
+  flex: 1 0 auto;
+}
+
+.page__header {
+  margin-bottom: $sp-6;
+}
+
+.page__title {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  margin-bottom: $sp-2;
+}
+
+.page__lede {
+  max-width: 62ch;
+  color: $ink-dim;
+  font-size: 0.92rem;
+}
+
+// route transition
+.route-enter-active {
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.route-leave-active {
+  transition: opacity 120ms var(--ease);
+}
+.route-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.route-leave-to {
+  opacity: 0;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-top: $sp-5;
+  }
+}

@@ -1,0 +1,120 @@
+// ==========================================================================
+// EvoForge Q4 - design tokens
+// Dark terminal · restrained neon. One source of truth for color, type,
+// spacing, radius, shadow, motion. Exposed as CSS custom properties on :root
+// so components can use var(--green) etc.; SCSS vars are used by mixins.
+// ==========================================================================
+
+// --- palette ---------------------------------------------------------------
+$bg:           #0b0d10;
+$bg-elev:      #12161b;
+$bg-elev-2:    #1a1f26;
+$bg-sunken:    #070809;
+
+$border:       #2a3139;
+$border-strong:#3a4350;
+$border-faint: #1d242b;
+
+$ink:          #e6edf3;
+$ink-dim:      #8b97a5;
+$ink-faint:    #5b6671;
+
+// accents (one verb / one status each - deliberately only four)
+$green:        #3ee68a; // PASS · 它写/它画 · success
+$amber:        #f5b942; // UNAVAILABLE · partial · pending
+$pink:         #ff5d8f; // ESCALATE · 它修 · fail
+$cyan:         #4ad8e8; // active · 它验 · info · gate
+
+// soft tints (for fills behind text)
+$green-soft:   rgba(62, 230, 138, 0.10);
+$amber-soft:   rgba(245, 185, 66, 0.10);
+$pink-soft:    rgba(255, 93, 143, 0.10);
+$cyan-soft:    rgba(74, 216, 232, 0.10);
+$ink-soft:     rgba(230, 237, 243, 0.06);
+
+// --- typography ------------------------------------------------------------
+$font-display: 'DotGothic16', 'JetBrains Mono', ui-monospace, monospace;
+$font-mono:    'JetBrains Mono', 'SFMono-Regular', ui-monospace, 'Cascadia Code', monospace;
+$font-pixel:   'Press Start 2P', 'JetBrains Mono', monospace;
+
+// --- spacing (4px grid) ----------------------------------------------------
+$sp-0: 0;
+$sp-1: 4px;
+$sp-2: 8px;
+$sp-3: 12px;
+$sp-4: 16px;
+$sp-5: 20px;
+$sp-6: 24px;
+$sp-8: 32px;
+$sp-10: 40px;
+$sp-12: 48px;
+$sp-16: 64px;
+
+// --- radius (kept small for the 8-bit feel) --------------------------------
+$r-0: 0;
+$r-xs: 2px;
+$r-sm: 4px;
+$r-md: 6px;
+
+// --- shadows (hard, low - no soft glow bombs) ------------------------------
+$shadow-hard: 0 2px 0 rgba(0, 0, 0, 0.45);
+$shadow-press: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+
+// --- z-index ---------------------------------------------------------------
+$z-bg: 0;
+$z-scan: 1; // scanline overlay, behind content
+$z-content: 2;
+$z-header: 20;
+$z-overlay: 50;
+$z-modal: 100;
+
+// --- motion ----------------------------------------------------------------
+$ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+$dur-fast: 120ms;
+$dur: 220ms;
+$dur-slow: 420ms;
+
+// --- layout ----------------------------------------------------------------
+$content-max: 1180px;
+$gutter: clamp(16px, 4vw, 40px);
+
+// expose everything as CSS custom properties for component-side use
+:root {
+  --bg: #{$bg};
+  --bg-elev: #{$bg-elev};
+  --bg-elev-2: #{$bg-elev-2};
+  --bg-sunken: #{$bg-sunken};
+  --border: #{$border};
+  --border-strong: #{$border-strong};
+  --border-faint: #{$border-faint};
+  --ink: #{$ink};
+  --ink-dim: #{$ink-dim};
+  --ink-faint: #{$ink-faint};
+  --green: #{$green};
+  --amber: #{$amber};
+  --pink: #{$pink};
+  --cyan: #{$cyan};
+  --green-soft: #{$green-soft};
+  --amber-soft: #{$amber-soft};
+  --pink-soft: #{$pink-soft};
+  --cyan-soft: #{$cyan-soft};
+  --ink-soft: #{$ink-soft};
+
+  --font-display: #{$font-display};
+  --font-mono: #{$font-mono};
+  --font-pixel: #{$font-pixel};
+
+  --r-xs: #{$r-xs};
+  --r-sm: #{$r-sm};
+  --r-md: #{$r-md};
+
+  --shadow-hard: #{$shadow-hard};
+
+  --ease: #{$ease};
+  --dur-fast: #{$dur-fast};
+  --dur: #{$dur};
+
+  --content-max: #{$content-max};
+  --gutter: #{$gutter};
+}
