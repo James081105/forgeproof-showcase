@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, USE_MOCK, API_BASE, type ControllerStatus } from '@/api/endpoints'
 import Panel from '@/components/Panel.vue'
 import StatBlock from '@/components/StatBlock.vue'
@@ -13,15 +13,27 @@ const status = ref<ControllerStatus | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
-onMounted(async () => {
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+
+async function loadStatus() {
   loading.value = true
   try {
     status.value = await api.getStatus()
+    error.value = null
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'failed to load status'
+    error.value = e instanceof Error ? e.message : '状态加载失败'
   } finally {
     loading.value = false
   }
+}
+
+onMounted(async () => {
+  await loadStatus()
+  refreshTimer = setInterval(() => void loadStatus(), 2000)
+})
+
+onBeforeUnmount(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
 })
 
 const healthTone = computed<'green' | 'amber' | 'pink'>(() => {
@@ -35,9 +47,9 @@ const gateSegments = computed(() => {
   if (!status.value) return []
   const g = status.value.gate
   return [
-    { label: 'pass', value: g.pass, tone: 'green' },
-    { label: 'unavailable', value: g.unavailable, tone: 'amber' },
-    { label: 'fail', value: g.fail, tone: 'pink' },
+    { label: '通过', value: g.pass, tone: 'green' },
+    { label: '不可用', value: g.unavailable, tone: 'amber' },
+    { label: '失败', value: g.fail, tone: 'pink' },
   ]
 })
 
@@ -45,9 +57,9 @@ const outcomeBars = computed(() => {
   if (!status.value) return []
   const o = status.value.outcomes
   return [
-    { label: 'ESCALATE', value: o.escalated, tone: 'pink', sub: 'terminal' },
-    { label: 'in-flight', value: o.in_flight, tone: 'cyan', sub: 'active' },
-    { label: 'clean', value: o.clean, tone: 'green', sub: 'VERIFY' },
+    { label: 'ESCALATE', value: o.escalated, tone: 'pink', sub: '终态' },
+    { label: '进行中', value: o.in_flight, tone: 'cyan', sub: '活跃' },
+    { label: '正常', value: o.clean, tone: 'green', sub: 'VERIFY' },
   ]
 })
 
@@ -55,10 +67,10 @@ const realityItems = computed(() => {
   if (!status.value) return []
   const s = status.value.state_reality
   return [
-    { label: 'real', value: s.real, tone: 'green', sub: `/ ${s.total}` },
-    { label: 'partial', value: s.partial, tone: 'amber', sub: `/ ${s.total}` },
-    { label: 'not yet', value: s.not_implemented, tone: 'grey', sub: `/ ${s.total}` },
-    { label: 'blocked', value: s.blocked, tone: 'pink', sub: `/ ${s.total}` },
+    { label: '已实现', value: s.real, tone: 'green', sub: `/ ${s.total}` },
+    { label: '部分实现', value: s.partial, tone: 'amber', sub: `/ ${s.total}` },
+    { label: '尚未实现', value: s.not_implemented, tone: 'grey', sub: `/ ${s.total}` },
+    { label: '已阻断', value: s.blocked, tone: 'pink', sub: `/ ${s.total}` },
   ]
 })
 </script>
@@ -66,37 +78,36 @@ const realityItems = computed(() => {
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">telemetry</span>
-      <h1 class="page__title">Controller Status</h1>
+      <span class="eyebrow">遥测</span>
+      <h1 class="page__title">控制器状态</h1>
       <p class="page__lede">
-        Aggregate health of the EvoForge factory - KPIs, gate-check breakdown,
-        run outcomes, four-verb activity, and state-machine reality. The headline:
-        11 of 15 gate checks are honestly <code class="kbd">UNAVAILABLE</code>, so
-        <code class="kbd">all-pass = NO</code> and ACCEPT stays non-representable.
+        汇总 ForgeProof 验真进化场的运行健康度、关键指标、门禁检查明细、运行结果、四动作活跃度与状态机实现情况。
+        门禁结果和运行结果均由已持久化的实时事件重新计算。缺失证据保持为
+        <code class="kbd">UNAVAILABLE</code>，所有证据齐备前 <code class="kbd">all-pass = NO</code>。
       </p>
     </header>
 
-    <div v-if="loading" class="muted">loading status…</div>
+    <div v-if="loading" class="muted">正在加载状态…</div>
     <div v-else-if="error" class="err">{{ error }}</div>
 
     <template v-if="status">
       <!-- status banner -->
-      <Panel eyebrow="system" title="runtime" class="mb">
+      <Panel eyebrow="系统" title="运行时" class="mb">
         <div class="banner">
           <div class="banner__cell">
-            <span class="banner__k">mode</span>
+            <span class="banner__k">模式</span>
             <StatusDot :tone="status.mode === 'LIVE' ? 'green' : 'amber'" :pulse="status.mode === 'LIVE'" :label="status.mode" />
           </div>
           <div class="banner__cell">
-            <span class="banner__k">backend</span>
+            <span class="banner__k">后端</span>
             <code class="banner__v">{{ status.backend }}</code>
           </div>
           <div class="banner__cell">
-            <span class="banner__k">health</span>
+            <span class="banner__k">健康度</span>
             <StatusDot :tone="healthTone" pulse :label="status.health" />
           </div>
           <div class="banner__cell banner__cell--r">
-            <span class="banner__k">generated</span>
+            <span class="banner__k">生成时间</span>
             <code class="banner__v">{{ shortTime(status.generated_at) }}</code>
           </div>
         </div>
@@ -104,22 +115,22 @@ const realityItems = computed(() => {
 
       <!-- KPI row -->
       <div class="grid-auto mb">
-        <Panel flush><div class="qstat"><StatBlock label="total runs" :value="status.kpi.total_runs" tone="cyan" /></div></Panel>
-        <Panel flush><div class="qstat"><StatBlock label="in-flight" :value="status.kpi.in_flight" tone="cyan" hint="active loops" /></div></Panel>
-        <Panel flush><div class="qstat"><StatBlock label="escalated" :value="status.kpi.escalated" tone="pink" hint="ESCALATE terminal" /></div></Panel>
-        <Panel flush><div class="qstat"><StatBlock label="clean" :value="status.kpi.clean" tone="green" hint="stopped @ VERIFY" /></div></Panel>
-        <Panel flush><div class="qstat"><StatBlock label="events" :value="status.kpi.events_total" tone="grey" hint="chain commits" /></div></Panel>
-        <Panel flush><div class="qstat"><StatBlock label="gate pass" :value="`${status.kpi.gate_pass_rate}%`" tone="amber" hint="2 / 15 real" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="运行总数" :value="status.kpi.total_runs" tone="cyan" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="进行中" :value="status.kpi.in_flight" tone="cyan" hint="活跃循环" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="已升级" :value="status.kpi.escalated" tone="pink" hint="ESCALATE 终态" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="正常" :value="status.kpi.clean" tone="green" hint="停止于 VERIFY" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="事件" :value="status.kpi.events_total" tone="grey" hint="事件链提交" /></div></Panel>
+        <Panel flush><div class="qstat"><StatBlock label="门禁通过率" :value="`${status.kpi.gate_pass_rate}%`" tone="amber" :hint="`${status.gate.pass} / ${status.gate.total} 通过`" /></div></Panel>
       </div>
 
       <!-- charts -->
       <div class="charts">
-        <Panel eyebrow="gate-v2" title="gate check breakdown">
+        <Panel eyebrow="gate-v2" title="门禁检查明细">
           <div class="chart-flex">
             <DonutChart
               :segments="gateSegments"
               center-label="NO"
-              center-sub="all-pass"
+              center-sub="全部通过"
             />
             <ul class="legend">
               <li v-for="s in gateSegments" :key="s.label">
@@ -132,25 +143,25 @@ const realityItems = computed(() => {
           </div>
         </Panel>
 
-        <Panel eyebrow="runs" title="run outcomes">
+        <Panel eyebrow="运行" title="运行结果">
           <BarChart :bars="outcomeBars" />
           <p class="chart-note">
-            ESCALATE is the expected terminal (ACCEPT non-representable); "clean"
-            stops at VERIFY with zero defects (happy-path paradox).
+            ACCEPT 与 ESCALATE 均为已实现终态；当前运行根据证据门禁结果进入 ESCALATE。
           </p>
         </Panel>
       </div>
 
       <div class="charts">
-        <Panel eyebrow="the loop" title="four-verb activity">
+        <Panel eyebrow="循环" title="四动作活跃度">
           <BarList :items="status.verbs.map(v => ({ label: v.verb, value: v.count, tone: v.tone, sub: v.state }))" />
-          <p class="chart-note">commits per verb across the demo run's wired path.</p>
+          <p class="chart-note">所有已持久化实时运行中各动作的提交数。</p>
         </Panel>
 
-        <Panel eyebrow="controller" title="state-machine reality">
+        <Panel eyebrow="控制器" title="状态机实现情况">
           <BarList :items="realityItems" />
           <p class="chart-note">
-            8 of 12 states real · INGEST/DECOMPOSE deferred · ACCEPT blocked.
+            {{ status.state_reality.total }} 个状态已全部实现，其中 {{ status.state_reality.real }} 个可在本地执行；
+            当前未实现或阻断状态数为 {{ status.state_reality.not_implemented + status.state_reality.blocked }}。
           </p>
         </Panel>
       </div>
@@ -158,7 +169,7 @@ const realityItems = computed(() => {
 
     <p class="env-note">
       <span class="env-note__mark">·</span>
-      data source: <code>{{ USE_MOCK ? 'mock fixtures (VITE_USE_MOCK=true)' : `live backend (${API_BASE})` }}</code>
+      数据源：<code>{{ USE_MOCK ? '模拟数据 (VITE_USE_MOCK=true)' : `实时后端 (${API_BASE})` }}</code>
     </p>
   </div>
 </template>

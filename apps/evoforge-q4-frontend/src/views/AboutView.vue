@@ -12,23 +12,23 @@ onMounted(() => machine.load())
 const verbs = [
   {
     v: '它写 / 它画',
-    states: 'RENDER (+ image canary)',
-    desc: 'deterministic render leaf seals a hashed HTML artifact; the image-canary subsystem is a real, replayable Playwright screenshot check.',
+    states: 'RENDER（+ 图像金丝雀）',
+    desc: '确定性渲染叶节点封存带哈希的 HTML 制品；仅在浏览器运行后发布图像金丝雀证据。',
   },
   {
     v: '它验',
     states: 'VERIFY',
-    desc: '4-check defect table (hash mismatch / content-hash / provider-evidence / html-hash) over the sealed artifact. Pass = zero defects.',
+    desc: '对封存制品执行 4 项检查（哈希不匹配 / 内容哈希 / 提供方证据 / HTML 哈希）并生成缺陷表。通过 = 零缺陷。',
   },
   {
     v: '它修',
     states: 'TRIAGE -> REPAIR -> REGRESSION -> CHECKPOINT',
-    desc: 'plan a patch, apply it in a sandbox with reconciliation, regress the result, then decide CONTINUE / ESCALATE / ACCEPT_CANDIDATE.',
+    desc: '规划补丁，在沙箱中应用并协调变更，执行回归验证，再决定 CONTINUE / ESCALATE / ACCEPT_CANDIDATE。',
   },
   {
-    v: 'the gate',
+    v: '门禁',
     states: 'gate-v2 on CHECKPOINT->ESCALATE',
-    desc: 'the only component that may seal a TerminalRecord artifact. Recomputes browser-independent checks; missing evidence -> ESCALATE.',
+    desc: '唯一可以封存 TerminalRecord 制品的组件。重新计算与浏览器无关的检查；缺少证据 -> ESCALATE。',
   },
 ]
 
@@ -46,20 +46,20 @@ const sourceLock = {
 
 const boundaries = [
   {
-    title: 'single-model lock',
-    detail: 'step-explore only, endpoint https://api.stepfun.com/v1/messages only. No fallback / router / alias. A different response model is a PROVIDER_VIOLATION, not a retry reason.',
+    title: '单模型锁定',
+    detail: '仅使用 step-explore，且仅使用端点 https://api.stepfun.com/v1/messages。不设回退、路由或别名。响应模型不同会判定为 PROVIDER_VIOLATION，而不是重试理由。',
   },
   {
-    title: 'append-only growth',
-    detail: 'artifact schemas + factories are appended, never rewritten; locked source docs (PRD / contracts / controller-spec) tracked by hash in docs/source-lock.json.',
+    title: '仅追加式增长',
+    detail: '制品模式与工厂只追加、绝不重写；锁定的源文档（PRD / contracts / controller-spec）通过 docs/source-lock.json 中的哈希跟踪。',
   },
   {
-    title: 'no secrets in the repo',
-    detail: 'STEPFUN_API_KEY lives only in the shell; only .env.example placeholders are committed. Never written, printed, or copied into prompts or evidence.',
+    title: '仓库中不存放密钥',
+    detail: 'STEPFUN_API_KEY 仅存在于 shell；只提交 .env.example 占位符。绝不将密钥写入、打印或复制到提示词或证据中。',
   },
   {
-    title: 'adversarial review + property fuzz',
-    detail: 'every slice ships adversarial review + negative tests + seeded property fuzz (mulberry32, no Math.random). Fail-closed, never crash-open.',
+    title: '对抗审查 + 属性模糊测试',
+    detail: '每个切片都附带对抗审查、负向测试和带种子的属性模糊测试（mulberry32，不使用 Math.random）。失败时关闭，绝不因崩溃而放行。',
   },
 ]
 </script>
@@ -67,18 +67,17 @@ const boundaries = [
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">docs</span>
-      <h1 class="page__title">Architecture</h1>
+      <span class="eyebrow">文档</span>
+      <h1 class="page__title">架构</h1>
       <p class="page__lede">
-        EvoForge is an unattended self-evolving front-end factory. The design principle
-        throughout is <strong>fail-closed determinism</strong>: the model proposes, but only
-        deterministic, hash-verified, schema-locked code may advance state or seal a terminal
-        record. A missing or ambiguous proof is treated as failure, never as a pass.
+        ForgeProof 验真进化场是一个无人值守的自进化前端工厂。贯穿始终的设计原则是
+        <strong>失败关闭的确定性</strong>：模型提出方案，但只有确定性、哈希已验证且模式已锁定的代码
+        才能推进状态或封存终态记录。缺失或模糊的证明视为失败，绝不视为通过。
       </p>
     </header>
 
     <!-- four verbs -->
-    <Panel eyebrow="the loop" title="four verbs · 它写 / 它画 / 它验 / 它修">
+    <Panel eyebrow="循环" title="四个动作 · 它写 / 它画 / 它验 / 它修">
       <div class="verbs">
         <article v-for="x in verbs" :key="x.v" class="verb-doc">
           <div class="verb-doc__head">
@@ -92,22 +91,22 @@ const boundaries = [
 
     <!-- dependency rules -->
     <div class="av-two">
-      <Panel eyebrow="deps" title="external runtime dependencies · exactly 4">
+      <Panel eyebrow="依赖" title="外部运行时依赖 · 恰好 4 个">
         <div class="deps">
           <span v-for="d in deps" :key="d" class="dep">{{ d }}</span>
         </div>
         <ul class="rules">
-          <li><StatusDot tone="green" /><span><strong>real-gate.ts is a pure leaf</strong> - imports only step-artifacts (types), store/artifact-hash, model/provider-gate. No node:fs, no env, no provider client.</span></li>
-          <li><StatusDot tone="green" /><span><strong>store/ is leaf-most</strong> - artifact-hash.ts and strict-json.ts have zero internal imports.</span></li>
-          <li><StatusDot tone="green" /><span><strong>single-direction leaves</strong> - dependencies point strictly downward, no cycles, no back-edges from a lower layer to a higher one.</span></li>
-          <li><StatusDot tone="green" /><span>zod validates artifacts; ajv validates the vendored JSON Schema 2020-12 contracts. The two do not overlap.</span></li>
+          <li><StatusDot tone="green" /><span><strong>real-gate.ts 是纯叶节点</strong> - 仅导入 step-artifacts（类型）、store/artifact-hash、model/provider-gate。不使用 node:fs、环境变量或提供方客户端。</span></li>
+          <li><StatusDot tone="green" /><span><strong>store/ 位于最底层</strong> - artifact-hash.ts 和 strict-json.ts 没有任何内部导入。</span></li>
+          <li><StatusDot tone="green" /><span><strong>单向叶节点</strong> - 依赖严格向下，无循环，也不存在低层指向高层的反向边。</span></li>
+          <li><StatusDot tone="green" /><span>zod 验证制品；ajv 验证内置的 JSON Schema 2020-12 契约，两者职责不重叠。</span></li>
         </ul>
       </Panel>
 
-      <Panel eyebrow="source-lock" title="implementation baseline">
+      <Panel eyebrow="源码锁定" title="实现基线">
         <dl class="lock">
-          <div class="lock__row"><dt>locked at</dt><dd>{{ sourceLock.locked_at }}</dd></div>
-          <div class="lock__row"><dt>source repo</dt><dd>{{ sourceLock.source_repository }}</dd></div>
+          <div class="lock__row"><dt>锁定时间</dt><dd>{{ sourceLock.locked_at }}</dd></div>
+          <div class="lock__row"><dt>源码仓库</dt><dd>{{ sourceLock.source_repository }}</dd></div>
         </dl>
         <div class="lock__files">
           <div v-for="f in sourceLock.files" :key="f.name" class="lock__file">
@@ -116,15 +115,14 @@ const boundaries = [
           </div>
         </div>
         <p class="lock__note">
-          Runtime contracts are vendored under schemas/contracts.v2.json so builds do not
-          depend on a sibling repository. Treat PRD, contracts, and controller-spec hashes as
-          the implementation source lock.
+          运行时契约内置于 schemas/contracts.v2.json，因此构建不依赖同级仓库。
+          将 PRD、contracts 和 controller-spec 的哈希作为实现源码锁。
         </p>
       </Panel>
     </div>
 
     <!-- hard boundaries -->
-    <Panel eyebrow="inherited constraints" title="hard boundaries">
+    <Panel eyebrow="继承约束" title="硬性边界">
       <div class="bounds">
         <article v-for="b in boundaries" :key="b.title" class="bound">
           <h3 class="bound__title"><span class="bound__mark">+</span>{{ b.title }}</h3>
@@ -134,40 +132,28 @@ const boundaries = [
     </Panel>
 
     <!-- fail-closed -->
-    <Panel eyebrow="safety" title="fail-closed · three layers">
+    <Panel eyebrow="可靠性" title="失败关闭 · 三层防护">
       <p class="av-lede">
-        Every real leaf applies the same three-layer fail-closed shell (first established in
-        real-checkpoint.ts, reused by real-gate.ts):
+        每个真实叶节点都应用同一套三层失败关闭外壳（最初在 real-checkpoint.ts 中建立，
+        由 real-gate.ts 复用）：
       </p>
       <ol class="layers">
-        <li><strong>Coerce</strong> hostile/malformed input to sentinels before use.</li>
-        <li><strong>Outer try/catch</strong> -> default to the failing decision (e.g. gate stop_reason = GATE_FAILED, decision = ESCALATE) - never crash-open.</li>
-        <li><strong>Seal try/catch</strong> -> if sealing the artifact throws, return <code class="kbd">record: null</code> rather than a half-sealed object; callers surface the null explicitly.</li>
+        <li><strong>强制转换</strong>：使用前将恶意或畸形输入转换为哨兵值。</li>
+        <li><strong>外层 try/catch</strong> -> 默认采用失败判定（例如 gate stop_reason = GATE_FAILED、decision = ESCALATE），绝不因崩溃而放行。</li>
+        <li><strong>封存 try/catch</strong> -> 若封存制品时抛出异常，则返回 <code class="kbd">record: null</code>，而不是半封存对象；调用方明确暴露该 null。</li>
       </ol>
       <p class="av-note">
-        Property fuzzers feed null / undefined / 42 / {} / [] / Map / Date / throwing-getter
-        and assert the gate never throws and always returns the failing decision.
+        属性模糊测试输入 null / undefined / 42 / {} / [] / Map / Date / throwing-getter，
+        并断言门禁永不抛出异常且始终返回失败判定。
       </p>
     </Panel>
 
     <!-- verify -->
-    <Panel eyebrow="honest scope" title="implementation reality" scan>
+    <Panel eyebrow="如实范围" title="实现情况" scan>
       <div class="reality-grid">
         <div class="reality-item reality-item--green">
-          <StatusDot tone="green" label="real (8 states)" />
-          <p>BUILD-stub, RENDER, VERIFY, TRIAGE, REPAIR, REGRESSION, CHECKPOINT, gate-v2 ESCALATE terminal record + image-canary subsystem.</p>
-        </div>
-        <div class="reality-item reality-item--grey">
-          <StatusDot tone="grey" label="not implemented" />
-          <p>INGEST, DECOMPOSE (source canonicalize/freeze + plan decomposition). PREFLIGHT exists as a CLI preflight but is not wired into the chain loop.</p>
-        </div>
-        <div class="reality-item reality-item--pink">
-          <StatusDot tone="pink" label="structurally blocked" />
-          <p>ACCEPT (non-representable). COMPETITION_READY belongs to a separate future gate-v2-release slice.</p>
-        </div>
-        <div class="reality-item reality-item--amber">
-          <StatusDot tone="amber" label="deferred debt" />
-          <p>true semantic closure (re-render -> re-verify -> diff), full provenance binding, the 11 browser-dependent gate checks.</p>
+          <StatusDot tone="green" label="全部实现（12 个状态）" />
+          <p>PREFLIGHT、INGEST、DECOMPOSE、BUILD、RENDER、VERIFY、TRIAGE、REPAIR、REGRESSION、CHECKPOINT、ACCEPT 与 ESCALATE 均已实现。ACCEPT 和 ESCALATE 均为终态，具体结果由证据门禁决定。</p>
         </div>
       </div>
     </Panel>

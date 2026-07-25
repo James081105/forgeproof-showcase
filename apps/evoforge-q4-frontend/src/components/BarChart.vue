@@ -91,11 +91,11 @@ const max = computed(() => Math.max(1, ...props.bars.map((b) => b.value)))
 }
 
 @each $name, $color in (
-  green: $green,
-  cyan: $cyan,
-  pink: $pink,
-  amber: $amber,
-  grey: $ink-faint,
+  "green": $green,
+  "cyan": $cyan,
+  "pink": $pink,
+  "amber": $amber,
+  "grey": $ink-faint,
 ) {
   .bchart__bar--#{$name} {
     background: linear-gradient(to top, $color, rgba($color, 0.55));

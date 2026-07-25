@@ -402,6 +402,36 @@ test("long committed card requires an exact explicit title and preserves the com
   assert.equal(projection.styleReference.source, "EXPLICIT_CONVERTER_INPUT");
 });
 
+test("a long frontend brief derives its short title from hash-bound facade metadata", async (context) => {
+  const base = await mkdtemp(join(tmpdir(), "forgeproof-converter-facade-title-"));
+  context.after(() => import("node:fs/promises").then(({ rm }) => rm(base, { recursive: true, force: true })));
+  const title = "Music visualization blind demo";
+  const requirement = "Build a deterministic reversible music drawing tool with explicit mappings and round-trip comparison. ".repeat(3).trim();
+  const style = "Kandinsky, Concerning the Spiritual in Art";
+  const fixture = await makeSourceFixture(base, { requirement, requirementTitle: title, style, commitStyle: false });
+  const sourceSeed = { run_id: RUN_ID, title, brief: requirement, source_ref: null, workload: "music-visualization" };
+  const sourceLock = hashRecord(sourceSeed);
+  await writeJson(fixture.root, "run.json", {
+    run_id: RUN_ID,
+    title,
+    brief: requirement,
+    source: { ...sourceSeed, sha256: sourceLock, source_lock: sourceLock }
+  });
+  const result = await convertEvoRunToRecordedBundle({
+    evoRunRoot: fixture.root,
+    outputRoot: join(base, "bundle"),
+    evoforgeRevision: REVISION,
+    forgeproofRevision: REVISION,
+    styleReference: style,
+    allowTestFixture: true
+  });
+  const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+  assert.equal(manifest.input.requirementCard, title);
+  const projectionArtifact = manifest.rounds.at(-1).artifacts.find((artifact: Json) => artifact.artifactId === "recorded-input-projection");
+  const projection = JSON.parse(await readFile(join(dirname(result.manifestPath), projectionArtifact.relativePath), "utf8"));
+  assert.equal(projection.requirementTitleSource, "FORGEPROOF_FACADE_SOURCE_LOCK");
+});
+
 test("missing style source fails closed without explicit converter input", async (context) => {
   const base = await mkdtemp(join(tmpdir(), "forgeproof-converter-style-source-"));
   context.after(() => import("node:fs/promises").then(({ rm }) => rm(base, { recursive: true, force: true })));

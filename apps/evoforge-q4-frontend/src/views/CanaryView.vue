@@ -18,7 +18,7 @@ onMounted(async () => {
     image.value = img
     preflight.value = pre
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'failed to load canary'
+    error.value = e instanceof Error ? e.message : '金丝雀检查加载失败'
   } finally {
     loading.value = false
   }
@@ -34,42 +34,39 @@ const canaryTone = (s: string): 'green' | 'amber' | 'pink' => {
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">provider boundary</span>
-      <h1 class="page__title">Canary &amp; Preflight</h1>
+      <span class="eyebrow">提供方边界</span>
+      <h1 class="page__title">金丝雀与预检</h1>
       <p class="page__lede">
-        Two trust probes run before the chain. The image canary is a real, replayable Playwright
-        screenshot check against <code class="kbd">step-explore</code>. The preflight is scoped
-        <code class="kbd">PROVIDER_CONFIG_ONLY</code> - it proves only that two session IDs
-        differ; it does not replace the later <code class="kbd">RoleIsolationEvidence</code>.
-        A semantic pass is deliberately reported <code class="kbd">SEMANTIC_PASS_EGRESS_UNVERIFIED</code>,
-        not GO, until an independent egress audit is attached.
+        这些信任探针仅报告实时后端实际执行的工作。配置检查使用
+        <code class="kbd">PROVIDER_CONFIG_ONLY</code> 范围；只有实际完成执行后才会显示截图或提供方证据。
+        缺少密钥、浏览器运行或证明时，状态保持为 <code class="kbd">NO-GO</code>。
       </p>
     </header>
 
-    <div v-if="loading" class="muted">loading…</div>
+    <div v-if="loading" class="muted">加载中…</div>
     <div v-else-if="error" class="err">{{ error }}</div>
 
     <div class="cv-two">
       <!-- image canary -->
-      <Panel eyebrow="canary-live" title="image canary · step-explore" scan>
+      <Panel eyebrow="canary-live" title="图像金丝雀 · step-explore" scan>
         <div v-if="image" class="canary">
           <div class="canary__head">
             <StatusDot :tone="canaryTone(image.status)" :pulse="image.status === 'SEMANTIC_PASS_EGRESS_UNVERIFIED'" :label="image.status" />
-            <span class="canary__seed">seed: {{ image.seed }}</span>
+            <span class="canary__seed">种子：{{ image.seed }}</span>
             <span class="canary__time">{{ shortTime(image.created_at) }}</span>
           </div>
 
           <dl class="canary__meta">
             <div class="row">
-              <dt>request model</dt>
+              <dt>请求模型</dt>
               <dd>{{ image.request_model }}</dd>
             </div>
             <div class="row">
-              <dt>response model</dt>
+              <dt>响应模型</dt>
               <dd>{{ image.response_model ?? '-' }}</dd>
             </div>
             <div class="row">
-              <dt>request hash</dt>
+              <dt>请求哈希</dt>
               <dd><HashBadge :hash="image.request_hash" copy /></dd>
             </div>
           </dl>
@@ -77,7 +74,7 @@ const canaryTone = (s: string): 'green' | 'amber' | 'pink' => {
           <p class="canary__obs">{{ image.observation }}</p>
 
           <div class="canary__evidence">
-            <span class="canary__label">evidence</span>
+            <span class="canary__label">证据</span>
             <ul>
               <li v-for="(e, i) in image.evidence" :key="i">
                 <code class="eref">{{ e.ref }}</code>
@@ -89,7 +86,7 @@ const canaryTone = (s: string): 'green' | 'amber' | 'pink' => {
       </Panel>
 
       <!-- preflight -->
-      <Panel eyebrow="preflight" title="provider preflight">
+      <Panel eyebrow="预检" title="提供方预检">
         <div v-if="preflight" class="pre">
           <div class="pre__head">
             <StatusDot tone="amber" :label="preflight.scope" />
@@ -99,21 +96,21 @@ const canaryTone = (s: string): 'green' | 'amber' | 'pink' => {
 
           <dl class="canary__meta">
             <div class="row">
-              <dt>endpoint</dt>
+              <dt>端点</dt>
               <dd><code>{{ preflight.endpoint }}</code></dd>
             </div>
             <div class="row">
-              <dt>model</dt>
+              <dt>模型</dt>
               <dd>{{ preflight.model }}</dd>
             </div>
           </dl>
 
           <div class="pre__session">
-            <span class="canary__label">session check</span>
+            <span class="canary__label">会话检查</span>
             <div class="pre__session-grid">
-              <div><span class="k">builder</span><code>{{ preflight.session_check.builder_session_id }}</code></div>
-              <div><span class="k">verify</span><code>{{ preflight.session_check.verify_session_id }}</code></div>
-              <div><span class="k">differ</span><code :class="preflight.session_check.differ ? 'ok' : 'err'">{{ preflight.session_check.differ }}</code></div>
+              <div><span class="k">构建</span><code>{{ preflight.session_check.builder_session_id }}</code></div>
+              <div><span class="k">验证</span><code>{{ preflight.session_check.verify_session_id }}</code></div>
+              <div><span class="k">不同会话</span><code :class="preflight.session_check.differ ? 'ok' : 'err'">{{ preflight.session_check.differ }}</code></div>
             </div>
           </div>
 
@@ -125,23 +122,23 @@ const canaryTone = (s: string): 'green' | 'amber' | 'pink' => {
     </div>
 
     <!-- honest scope -->
-    <Panel eyebrow="honesty" title="what this does &amp; does not prove">
+    <Panel eyebrow="如实说明" title="这能证明什么，不能证明什么">
       <ul class="scope">
         <li>
           <span class="scope__mark">+</span>
-          <span><strong>canary-live</strong> writes the sanitized request, raw SSE response, <code class="kbd">ProviderCall</code>, observation, and result. The model is read from <code class="kbd">message_start.message.model</code> via SSE so a missing/different model is a <code class="kbd">PROVIDER_VIOLATION</code>, not a retry reason.</span>
+          <span><strong>canary-live</strong> 写入脱敏请求、原始 SSE 响应、<code class="kbd">ProviderCall</code>、观察结果和最终结果。模型通过 SSE 从 <code class="kbd">message_start.message.model</code> 读取，因此模型缺失或不一致会判定为 <code class="kbd">PROVIDER_VIOLATION</code>，而不是重试理由。</span>
         </li>
         <li>
           <span class="scope__mark">+</span>
-          <span>The command exits <code class="kbd">3</code> on semantic pass and <code class="kbd">1</code> on NO-GO; <strong>neither exit code authorizes Gate A</strong>.</span>
+          <span>语义通过时命令以 <code class="kbd">3</code> 退出，NO-GO 时以 <code class="kbd">1</code> 退出；<strong>两种退出码均不授权 Gate A</strong>。</span>
         </li>
         <li>
           <span class="scope__mark">·</span>
-          <span><strong>not yet independent:</strong> the launcher is not network-egress proof. Competition runs need an OS-level allowlist/audit before Gate A can pass.</span>
+          <span><strong>尚未独立：</strong>启动器尚不能证明网络出口。竞赛运行需要操作系统级白名单或审计，Gate A 才能通过。</span>
         </li>
         <li>
           <span class="scope__mark">·</span>
-          <span><strong>auth path:</strong> the whitelist contract says <code class="kbd">x-api-key</code> + <code class="kbd">anthropic-version</code>; public StepFun docs show Bearer. This implementation follows the whitelist contract and fails on 401 - it never guesses a second auth method.</span>
+          <span><strong>鉴权路径：</strong>白名单契约指定 <code class="kbd">x-api-key</code> + <code class="kbd">anthropic-version</code>；公开 StepFun 文档使用 Bearer。本实现遵循白名单契约，遇到 401 即失败，不猜测第二种鉴权方式。</span>
         </li>
       </ul>
     </Panel>

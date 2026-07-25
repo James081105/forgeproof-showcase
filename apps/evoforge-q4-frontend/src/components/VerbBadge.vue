@@ -53,11 +53,11 @@ const meta = computed(() => {
 }
 
 @each $name, $color in (
-  green: $green,
-  cyan: $cyan,
-  pink: $pink,
-  amber: $amber,
-  grey: $ink-dim,
+  "green": $green,
+  "cyan": $cyan,
+  "pink": $pink,
+  "amber": $amber,
+  "grey": $ink-dim,
 ) {
   .verb--#{$name} {
     color: $color;

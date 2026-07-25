@@ -43,14 +43,14 @@ test("fixture evidence cannot be promoted to real evidence", async () => {
   assert.ok(errors.some((error) => error.includes("cannot be promoted to REAL_EVIDENCE")));
 });
 
-test("null completion revision prevents live acceptance promotion", async () => {
+test("pinned completion revision removes the null-revision promotion blocker", async () => {
   const index = await loadIndex();
   const entry = index.trackLedger.find((item: { id: string }) => item.id === "TRACK-STEP-09");
   entry.acceptanceStatus = "IMPLEMENTED";
   entry.evidenceStatus = "VERIFIED_IMPLEMENTATION";
   entry.evidenceRefs = ["EV-RECORDED-SOURCE-TEST"];
   const errors = await validateMutation(index);
-  assert.ok(errors.some((error) => error.includes("completionRevision is null")));
+  assert.equal(errors.some((error) => error.includes("completionRevision is null")), false);
 });
 
 async function loadIndex(): Promise<any> {

@@ -124,11 +124,11 @@ test("FixtureRunSource rejects ids outside the Manifest runId contract", async (
   });
 });
 
-test("LiveEvoRunSource fails closed while completionRevision is null", async () => {
+test("LiveEvoRunSource fails closed when the generic mapping is not configured", async () => {
   const source = new LiveEvoRunSource(join(import.meta.dirname, "..", "SOURCE_LOCK.json"));
   await assert.rejects(
     source.startRun({ requirementText: "合法需求", styleText: "克制" }),
-    (error: unknown) => error instanceof LiveSourceUnavailableError && error.code === "LIVE_SOURCE_BLOCKED"
+    (error: unknown) => error instanceof LiveSourceUnavailableError && error.code === "LIVE_SOURCE_NOT_IMPLEMENTED"
   );
 });
 

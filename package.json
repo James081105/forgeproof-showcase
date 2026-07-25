@@ -29,8 +29,14 @@
     "forgeproof:dev": "node --import tsx services/runtime/src/cli.ts dev",
     "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo",
     "generated:dev": "node scripts/serve-generated.mjs",
-    "forgeproof:recorded:verify": "node --import tsx services/runtime/src/recorded-production-cli.ts verify",
-    "forgeproof:recorded": "node --import tsx services/runtime/src/recorded-production-cli.ts serve"
+    "forgeproof:recorded:verify": "node --env-file-if-exists=.env --import tsx services/runtime/src/recorded-production-cli.ts verify",
+    "forgeproof:recorded": "node --env-file-if-exists=.env --import tsx services/runtime/src/recorded-production-cli.ts serve",
+    "live:install": "node --env-file-if-exists=.env scripts/live-install.mjs",
+    "live:backend": "node --env-file-if-exists=.env scripts/live-command.mjs backend",
+    "live:frontend": "node --env-file-if-exists=.env scripts/live-command.mjs frontend",
+    "live:dev": "node --env-file-if-exists=.env scripts/live-command.mjs dev",
+    "live:verify": "node --env-file-if-exists=.env scripts/live-verify.mjs",
+    "live:convert": "node --env-file-if-exists=.env --import tsx scripts/convert-live-run.ts"
   },
   "engines": {
     "node": ">=24"

@@ -24,7 +24,7 @@ function verbFor(state: ControllerState | string): string {
     case 'CHECKPOINT':
       return '它修'
     case 'ESCALATE':
-      return 'gate · seal'
+      return '门禁 · 封存'
     default:
       return state
   }
@@ -44,7 +44,7 @@ const seqLabel = computed(() => '#' + String(props.event.seq).padStart(2, '0'))
       <div class="erow__top">
         <VerbBadge :verb="verbFor(event.state)" small />
         <span class="erow__state">{{ event.state }}</span>
-        <span v-if="isLive" class="erow__live" aria-hidden="true">● live</span>
+        <span v-if="isLive" class="erow__live" aria-hidden="true">● 实时</span>
       </div>
 
       <div class="erow__mid">
@@ -58,8 +58,8 @@ const seqLabel = computed(() => '#' + String(props.event.seq).padStart(2, '0'))
       <div class="erow__hashes">
         <HashBadge label="hash" :hash="event.event_hash" copy />
         <span class="erow__prev">
-          <span class="erow__prev-label">prev</span>
-          <code>{{ event.prev_event_hash.slice(0, 8) }}…</code>
+          <span class="erow__prev-label">前序</span>
+          <code>{{ event.prev_event_hash ? `${event.prev_event_hash.slice(0, 8)}…` : 'GENESIS' }}</code>
         </span>
       </div>
     </div>

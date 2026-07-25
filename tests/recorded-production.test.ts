@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -52,4 +53,11 @@ test("recorded production command refuses TEST_FIXTURE opt-in", () => {
     }),
     /refuses TEST_FIXTURE/u
   );
+});
+
+test("recorded production commands load the repository .env file", async () => {
+  const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  for (const name of ["forgeproof:recorded", "forgeproof:recorded:verify"]) {
+    assert.match(packageJson.scripts[name], /--env-file-if-exists=\.env/u);
+  }
 });

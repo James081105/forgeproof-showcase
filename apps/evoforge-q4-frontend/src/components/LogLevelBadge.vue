@@ -67,10 +67,10 @@ const meta = computed(() => {
 }
 
 @each $name, $color in (
-  pink: $pink,
-  amber: $amber,
-  cyan: $cyan,
-  grey: $ink-faint,
+  "pink": $pink,
+  "amber": $amber,
+  "cyan": $cyan,
+  "grey": $ink-faint,
 ) {
   .llb--#{$name} {
     color: $color;

@@ -2,9 +2,9 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRunsStore } from '@/stores/runs'
+import type { RunSummary } from '@/api/endpoints'
 import Panel from '@/components/Panel.vue'
 import StatusDot from '@/components/StatusDot.vue'
-import LaunchRunForm from '@/components/LaunchRunForm.vue'
 import { shortTime } from '@/utils/hash'
 
 const router = useRouter()
@@ -18,48 +18,52 @@ function open(id: string) {
   router.push({ name: 'run-detail', params: { id } })
 }
 
-async function onLaunched() {
-  // the form navigates; refresh the list so the new run appears
-  await runs.loadRuns()
+function failedUncommitted(run: RunSummary) {
+  return run.completion_status === 'FAILED_UNCOMMITTED' || run.delivery_status === 'FAILED'
 }
+
+function runTone(run: RunSummary): 'green' | 'pink' | 'cyan' {
+  if (failedUncommitted(run) || run.delivery_status === 'ESCALATED') return 'pink'
+  return run.delivery_status === 'ACCEPTED' ? 'green' : 'cyan'
+}
+
+function runLabel(run: RunSummary) {
+  return failedUncommitted(run) ? `${run.state} / FAILED` : `${run.state} / ${run.delivery_status ?? 'RUNNING'}`
+}
+
 </script>
 
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">observability</span>
-      <h1 class="page__title">Runs</h1>
+      <span class="eyebrow">可观测性</span>
+      <h1 class="page__title">运行记录</h1>
       <p class="page__lede">
-        Each run drives the controller through 它写 / 它画 / 它验 / 它修 until a
-        deterministic gate seals a terminal record. Click a run to inspect its
-        append-only event chain, sealed artifacts, and gate result.
+        每次运行都会驱动控制器执行它写 / 它画 / 它验 / 它修，直到确定性门禁封存终态记录。
+        点击运行可检查其仅追加事件链、封存制品和门禁结果。
       </p>
     </header>
 
-    <Panel eyebrow="forge" title="launch a run">
-      <LaunchRunForm @launched="onLaunched" />
-    </Panel>
-
-    <Panel eyebrow="history" :title="`runs · ${runs.runs.length}`" flush>
+    <Panel eyebrow="历史" :title="`运行 · ${runs.runs.length}`" flush>
       <table class="dtable rtable">
         <thead>
           <tr>
-            <th>run id</th>
-            <th>title</th>
-            <th>state</th>
-            <th>terminal</th>
-            <th class="r">events</th>
-            <th class="r">repairs</th>
-            <th>gate</th>
-            <th class="r">created</th>
+            <th>运行 ID</th>
+            <th>标题</th>
+            <th>状态</th>
+            <th>终态</th>
+            <th class="r">事件</th>
+            <th class="r">修复</th>
+            <th>门禁</th>
+            <th class="r">创建时间</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="runs.loading">
-            <td colspan="8" class="muted">loading…</td>
+            <td colspan="8" class="muted">加载中…</td>
           </tr>
           <tr v-else-if="!runs.runs.length">
-            <td colspan="8" class="muted">no runs</td>
+            <td colspan="8" class="muted">暂无运行</td>
           </tr>
           <tr
             v-for="r in runs.runs"
@@ -71,9 +75,9 @@ async function onLaunched() {
             <td>{{ r.title }}</td>
             <td>
               <StatusDot
-                :tone="r.terminal === 'ESCALATE' ? 'pink' : r.terminal ? 'green' : 'cyan'"
-                :pulse="!r.terminal"
-                :label="r.state"
+                :tone="runTone(r)"
+                :pulse="r.delivery_status === 'RUNNING'"
+                :label="runLabel(r)"
               />
             </td>
             <td class="mono">{{ r.terminal ?? '—' }}</td>

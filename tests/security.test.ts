@@ -337,7 +337,7 @@ test("upstream checkout rejects tracked changes but permits unrelated untracked 
   await verifyCheckout(repository, expected);
 });
 
-test("upstream CLI reports Phase B blocked without failing Phase A", async () => {
+test("upstream CLI reports Phase B ready for live-gate validation when pinned", async () => {
   const { stdout } = await execFileAsync(process.execPath, [
     "scripts/check-upstreams.mjs",
     "--metadata-only"
@@ -347,7 +347,7 @@ test("upstream CLI reports Phase B blocked without failing Phase A", async () =>
     windowsHide: true
   });
   assert.match(stdout, /Phase A: READY FOR UPSTREAM CHECK/);
-  assert.match(stdout, /Phase B: BLOCKED \(EvoForge completionRevision is null\)/);
+  assert.match(stdout, /Phase B: READY FOR LIVE-GATE VALIDATION \(completion revision is pinned\)/);
 
   const sourceLock = await readFile(path.join(projectRoot, "SOURCE_LOCK.json"), "utf8");
   assert.equal(stdout.includes(sourceLock), false);

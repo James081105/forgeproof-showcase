@@ -28,15 +28,15 @@ const statusLabel = computed(() => props.check.status)
     </div>
     <dl class="gcheck__fields">
       <div class="gcheck__field">
-        <dt>measured</dt>
+        <dt>测量值</dt>
         <dd>{{ check.measured }}</dd>
       </div>
       <div class="gcheck__field">
-        <dt>threshold</dt>
+        <dt>阈值</dt>
         <dd>{{ check.threshold }}</dd>
       </div>
       <div class="gcheck__field">
-        <dt>exit</dt>
+        <dt>退出码</dt>
         <dd :class="`gcheck__exit--${check.exit_code === 0 ? 'ok' : 'err'}`">
           {{ check.exit_code }}
         </dd>
@@ -61,9 +61,9 @@ const statusLabel = computed(() => props.check.status)
 }
 
 @each $name, $color in (
-  green: $green,
-  pink: $pink,
-  amber: $amber,
+  "green": $green,
+  "pink": $pink,
+  "amber": $amber,
 ) {
   .gcheck--#{$name} {
     border-left-color: $color;

@@ -30,7 +30,7 @@ const display = computed(() => shortHash(props.hash, props.head, props.tail))
       v-if="copy && hash"
       class="hb__copy"
       type="button"
-      :aria-label="copied ? 'copied' : 'copy hash'"
+      :aria-label="copied ? '已复制' : '复制哈希'"
       @click="copy(hash)"
     >
       {{ copied ? '✓' : '⧉' }}

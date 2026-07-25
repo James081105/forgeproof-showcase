@@ -3,28 +3,28 @@ import { RouterLink } from 'vue-router'
 import { USE_MOCK } from '@/api/endpoints'
 
 const nav = [
-  { to: '/', label: 'Overview' },
-  { to: '/status', label: 'Status' },
-  { to: '/log', label: 'Log' },
-  { to: '/runs', label: 'Runs' },
-  { to: '/machine', label: 'Machine' },
-  { to: '/gate', label: 'Gate' },
-  { to: '/canary', label: 'Canary' },
-  { to: '/about', label: 'About' },
+  { to: '/', label: '概览' },
+  { to: '/status', label: '状态' },
+  { to: '/log', label: '日志' },
+  { to: '/runs', label: '运行' },
+  { to: '/machine', label: '状态机' },
+  { to: '/gate', label: '门禁' },
+  { to: '/canary', label: '金丝雀' },
+  { to: '/about', label: '关于' },
 ]
 </script>
 
 <template>
   <header class="app-header">
     <div class="app-header__inner">
-      <RouterLink to="/" class="brand" aria-label="EvoForge Q4 home">
+      <RouterLink to="/" class="brand" aria-label="ForgeProof 验真进化场首页">
         <span class="brand__mark" aria-hidden="true">+</span>
         <span class="brand__text">
-          EvoForge<span class="brand__q">·Q4</span>
+          ForgeProof<span class="brand__q">·验真进化场</span>
         </span>
       </RouterLink>
 
-      <nav class="nav" aria-label="primary">
+      <nav class="nav" aria-label="主导航">
         <RouterLink
           v-for="item in nav"
           :key="item.to"
@@ -40,7 +40,7 @@ const nav = [
         <span class="mode" :class="USE_MOCK ? 'mode--mock' : 'mode--live'">
           <span class="mode__dot"></span>{{ USE_MOCK ? 'MOCK' : 'LIVE' }}
         </span>
-        <span class="tag tag--amber">Candidate</span>
+        <span class="tag tag--amber">候选版</span>
       </div>
     </div>
   </header>
@@ -193,6 +193,13 @@ const nav = [
     order: 3;
     width: 100%;
     margin-left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .nav__link {
+    padding: $sp-1 2px;
+    text-align: center;
   }
 }
 </style>

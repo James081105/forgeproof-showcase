@@ -252,6 +252,40 @@ function canonicalHash(value: JsonRecord, omitted?: string): string {
   return sha256Bytes(canonicalJson(preimage));
 }
 
+async function verifiedFacadeRequirementTitle(
+  runRoot: string,
+  runId: string,
+  completeRequirementCard: string
+): Promise<string | null> {
+  const metadataPath = join(runRoot, "run.json");
+  if (!await stat(metadataPath).then(() => true, () => false)) return null;
+  const metadata = parseJsonBytes(
+    await regularBytes(runRoot, "run.json", "ForgeProof facade run metadata"),
+    "ForgeProof facade run metadata"
+  );
+  const source = record(metadata.source, "ForgeProof facade source");
+  const title = stringValue(source.title, "ForgeProof facade source.title").trim();
+  const brief = stringValue(source.brief, "ForgeProof facade source.brief").trim();
+  const metadataBrief = stringValue(metadata.brief, "ForgeProof facade brief").trim();
+  const sourceSeed: JsonRecord = {
+    run_id: runId,
+    title,
+    brief,
+    source_ref: null,
+    workload: "music-visualization"
+  };
+  const expectedLock = canonicalHash(sourceSeed);
+  if (
+    metadata.run_id !== runId || metadata.title !== title || metadataBrief !== brief ||
+    source.run_id !== runId || brief !== completeRequirementCard ||
+    source.source_lock !== expectedLock || source.sha256 !== expectedLock ||
+    unicodeLength(title) < 1 || unicodeLength(title) > 100
+  ) {
+    fail("EVO_REQUIREMENT_TITLE_INVALID", "ForgeProof facade title is not bound to the committed requirement card");
+  }
+  return title;
+}
+
 function verifySeal(value: JsonRecord, name: string): void {
   if (hash(value.sha256, `${name}.sha256`) !== canonicalHash(value, "sha256")) {
     fail("EVO_LONG_RUN_TAMPERED", `${name} seal does not recompute`);
@@ -573,11 +607,16 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
   }
   const completeRequirementCard = requirementBytes.toString("utf8").trim();
   if (unicodeLength(completeRequirementCard) < 1) fail("EVO_REQUIREMENT_INVALID", "complete requirement card is empty");
+  const facadeRequirementTitle = await verifiedFacadeRequirementTitle(runRoot, runId, completeRequirementCard);
   const explicitRequirementTitle = options.requirementTitle?.trim();
   if (options.requirementTitle !== undefined && explicitRequirementTitle === "") {
     fail("EVO_REQUIREMENT_TITLE_INVALID", "explicit requirement title is empty");
   }
-  const requirementCard = explicitRequirementTitle ?? completeRequirementCard;
+  const requirementCard = explicitRequirementTitle ?? (
+    unicodeLength(completeRequirementCard) <= 100
+      ? completeRequirementCard
+      : facadeRequirementTitle ?? completeRequirementCard
+  );
   if (unicodeLength(requirementCard) > 100) {
     fail(
       "EVO_REQUIREMENT_TITLE_REQUIRED",
@@ -586,10 +625,15 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
   }
   if (explicitRequirementTitle !== undefined) {
     const sourceLines = completeRequirementCard.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
-    if (!sourceLines.includes(explicitRequirementTitle)) {
+    if (!sourceLines.includes(explicitRequirementTitle) && explicitRequirementTitle !== facadeRequirementTitle) {
       fail("EVO_REQUIREMENT_TITLE_INVALID", "explicit requirement title must exactly match a non-empty line in the committed requirement card");
     }
   }
+  const requirementTitleSource = requirementCard === facadeRequirementTitle && !completeRequirementCard.split(/\r?\n/u).map((line) => line.trim()).includes(requirementCard)
+    ? "FORGEPROOF_FACADE_SOURCE_LOCK"
+    : explicitRequirementTitle === undefined
+      ? "COMPLETE_CARD"
+      : "EXPLICIT_MATCHED_SOURCE_LINE";
   const explicitStyleReference = options.styleReference?.trim();
   if (options.styleReference !== undefined && explicitStyleReference === "") {
     fail("EVO_STYLE_SOURCE_INVALID", "explicit style reference is empty");
@@ -624,7 +668,7 @@ export async function convertEvoRunToRecordedBundle(options: ConvertRecordedRunO
       byteLength: requirementBytes.length
     },
     manifestRequirementCard: requirementCard,
-    requirementTitleSource: explicitRequirementTitle === undefined ? "COMPLETE_CARD" : "EXPLICIT_MATCHED_SOURCE_LINE",
+    requirementTitleSource,
     styleReference: {
       relativePath: "artifacts/evoforge/source-inputs/style-reference.txt",
       sha256: sha256Bytes(styleBytes),

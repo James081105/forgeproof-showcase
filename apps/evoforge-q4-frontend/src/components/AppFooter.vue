@@ -7,21 +7,21 @@ import { USE_MOCK } from '@/api/endpoints'
     <div class="app-footer__inner">
       <div class="app-footer__col">
         <span class="app-footer__mark" aria-hidden="true">+</span>
-        <span class="app-footer__brand">EvoForge Q4</span>
+        <span class="app-footer__brand">ForgeProof 验真进化场</span>
         <span class="app-footer__sep">·</span>
-        <span>AdventureX 2026 · StepFun Q4 「讲解视频复刻」</span>
+        <span>AdventureX 2026</span>
       </div>
       <div class="app-footer__col app-footer__col--right">
         <span class="app-footer__status">
-          {{ USE_MOCK ? 'mock fixtures · no backend connected' : 'live backend' }}
+          {{ USE_MOCK ? '模拟数据 · 未连接后端' : '实时后端' }}
         </span>
         <span class="app-footer__sep">·</span>
-        <span>product state: <em>Candidate</em></span>
+        <span>产品状态：<em>候选版</em></span>
       </div>
     </div>
     <p class="app-footer__note">
-      Deterministic 12-state controller · model proposes, only hash-verified schema-locked code
-      advances state. A missing proof is failure, never a pass.
+      确定性 12 状态控制器 · 模型提出方案，只有通过哈希验证且锁定模式的代码才能推进状态。
+      缺少证据即判定失败，绝不视为通过。
     </p>
   </footer>
 </template>

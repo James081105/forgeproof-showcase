@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+dist/
+coverage/
+tmp/
+data/
+runs/
+runtime/
+!.gitkeep
+*.log
+.DS_Store
+.playwright/

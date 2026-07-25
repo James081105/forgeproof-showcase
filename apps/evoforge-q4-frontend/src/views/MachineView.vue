@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useMachineStore } from '@/stores/machine'
+import { useRunsStore } from '@/stores/runs'
 import Panel from '@/components/Panel.vue'
 import StateMachine from '@/components/StateMachine.vue'
 import StatusDot from '@/components/StatusDot.vue'
 import { stateRealityLabel } from '@/utils/hash'
 
 const machine = useMachineStore()
+const runs = useRunsStore()
 
-onMounted(() => machine.load())
+onMounted(async () => {
+  await Promise.all([machine.load(), runs.loadRuns()])
+  const active = runs.runs.find((run) => !run.terminal) ?? runs.runs[0]
+  if (active) await runs.loadRun(active.run_id)
+})
 
 const rows = computed(() => {
   if (!machine.meta) return []
@@ -36,21 +42,21 @@ const realityTone = (r: string): 'green' | 'amber' | 'pink' | 'grey' => {
 const firewalls = [
   {
     id: '01 · TYPE',
-    title: 'gate-intrinsic',
+    title: '状态类型',
     detail:
-      'GateDecision is a single-member union "ESCALATE". There is no ACCEPT value to return — mirrors loop-controller\'s "accept intentionally NOT a possible return".',
+      'ACCEPT 与 ESCALATE 均已在 12 状态联合类型和终态集合中定义。',
   },
   {
     id: '02 · SCHEMA',
-    title: 'gate-intrinsic',
+    title: '合法转换',
     detail:
-      'The sealed record fixes decision: z.literal("ESCALATE") and gate_all_pass: z.literal(false). Even a logic bug computing true could not be sealed.',
+      'CHECKPOINT 已定义到 ACCEPT 与 ESCALATE 的合法转换，两条终态路径均已实现。',
   },
   {
     id: '03 · NOT-ALL-PASS',
-    title: 'caller-bounded',
+    title: '调用方约束',
     detail:
-      '≥11 of 15 checks are UNAVAILABLE (no upstream browser artifacts), never silently PASS. An all-pass set is arithmetically out of reach.',
+      '每项门禁检查都由选中的持久化运行重新计算。FAIL 或 UNAVAILABLE 绝不会静默变成 PASS。',
   },
 ]
 </script>
@@ -58,39 +64,38 @@ const firewalls = [
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">controller</span>
-      <h1 class="page__title">State Machine</h1>
+      <span class="eyebrow">控制器</span>
+      <h1 class="page__title">状态机</h1>
       <p class="page__lede">
-        A 12-state machine. <strong>The controller is the only component that may transition
-        state, write a checkpoint, or write a TerminalRecord.</strong> Every transition is
-        guarded by <code class="kbd">transition(from, to)</code>; an illegal edge throws
-        <code class="kbd">IllegalTransitionError</code>. The model proposes; only deterministic,
-        hash-verified, schema-locked code advances state.
+        这是一个 12 状态机。<strong>控制器是唯一可以转换状态、写入检查点或写入
+        TerminalRecord 的组件。</strong>每次转换均由 <code class="kbd">transition(from, to)</code>
+        守卫；非法边会抛出 <code class="kbd">IllegalTransitionError</code>。模型提出方案；
+        只有确定性、哈希已验证且模式已锁定的代码才能推进状态。
       </p>
     </header>
 
-    <Panel eyebrow="diagram" title="12-state machine · wired path highlighted">
-      <StateMachine v-if="machine.meta" :meta="machine.meta" legend />
-      <p v-else class="muted">loading…</p>
+    <Panel eyebrow="图表" title="12 状态机 · 高亮已接通路径">
+      <StateMachine v-if="machine.meta" :meta="machine.meta" :current="runs.currentState" legend />
+      <p v-else class="muted">加载中…</p>
     </Panel>
 
     <div class="mv-two">
-      <Panel eyebrow="§4" title="transition table">
+      <Panel eyebrow="§4" title="转换表">
         <table class="dtable ttable">
           <thead>
             <tr>
-              <th>from</th>
-              <th>allowed next</th>
+              <th>当前状态</th>
+              <th>允许的下一状态</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="r in rows" :key="r.state">
               <td class="mono">
                 {{ r.state }}
-                <span v-if="r.terminal" class="term-mark">terminal</span>
+                <span v-if="r.terminal" class="term-mark">终态</span>
               </td>
               <td class="mono next">
-                <span v-if="!r.next.length" class="muted">— no out-edges</span>
+                <span v-if="!r.next.length" class="muted">— 无出边</span>
                 <span v-for="n in r.next" :key="n" class="next-chip">{{ n }}</span>
               </td>
             </tr>
@@ -98,12 +103,12 @@ const firewalls = [
         </table>
       </Panel>
 
-      <Panel eyebrow="reality" title="implementation status">
+      <Panel eyebrow="实现情况" title="实现状态">
         <table class="dtable rtable2">
           <thead>
             <tr>
-              <th>state</th>
-              <th>status</th>
+              <th>状态</th>
+              <th>实现情况</th>
             </tr>
           </thead>
           <tbody>
@@ -118,10 +123,9 @@ const firewalls = [
       </Panel>
     </div>
 
-    <Panel eyebrow="ACCEPT" title="three firewalls · why ACCEPT is non-representable">
+    <Panel eyebrow="ACCEPT" title="验收状态 · 证据门禁">
       <p class="mv-lede">
-        ACCEPT is not merely unreachable — it is structurally non-representable.
-        Three independent firewalls each block it:
+        ACCEPT 状态已经实现。是否进入该终态由类型、转换规则和运行时证据三层门禁共同决定：
       </p>
       <div class="firewalls">
         <div v-for="f in firewalls" :key="f.id" class="firewall">
@@ -134,19 +138,18 @@ const firewalls = [
       </div>
     </Panel>
 
-    <Panel eyebrow="today" title="the wired path">
+    <Panel eyebrow="当前" title="已接通路径">
       <p class="mv-lede">
-        <code class="kbd">runStepChainWithRender</code> drives the real portion:
+        <code class="kbd">runStepChainWithRender</code> 驱动已实现部分：
       </p>
       <pre class="path">RENDER -> VERIFY -> (defects?) -> TRIAGE -> REPAIR -> REGRESSION -> CHECKPOINT
                                                                    │
                                               ACCEPT_CANDIDATE ─────┤
                                                                    ▼
-                                                    gate-v2-run -> ESCALATE (terminal record)</pre>
+                                                    gate-v2-run -> ESCALATE（终态记录）</pre>
       <p class="mv-note">
-        A <em>clean</em> render passes VERIFY with zero defects and the chain stops at VERIFY
-        (the "happy-path paradox"). The gate's ESCALATE arm is exercised by constructing a
-        defect-producing render; <strong>ACCEPT is never emitted</strong>.
+        <em>正常</em>渲染以零缺陷通过 VERIFY，事件链停止在 VERIFY（“正常路径悖论”）。
+        当前示例运行因证据尚未全部通过而进入 ESCALATE；ACCEPT 路径已定义并受证据门禁控制。
       </p>
     </Panel>
   </div>

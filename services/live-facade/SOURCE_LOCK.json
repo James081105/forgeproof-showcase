@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "forgeproof.source-lock.v1",
+  "generatedFor": "integration-foundation",
+  "primaryRepository": "https://github.com/AdventureX-Ciallo/forgeproof",
+  "sources": {
+    "evoforge": {
+      "repository": "https://github.com/AdventureX-Ciallo/evoforge-q4",
+      "observedReferenceRevision": "6ee39f9863b5268a154c4a88e8646fe636a356a6",
+      "developmentRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+      "completionRevision": "6ee39f9863b5268a154c4a88e8646fe636a356a6",
+      "implementationStatus": "PHASE_B_STATE_CHAIN_COMPLETE",
+      "releaseStatus": "LIVE_GATES_IN_PROGRESS"
+    },
+    "buildPassportPro": {
+      "repository": "https://github.com/AdventureX-Ciallo/build-passport-pro",
+      "integrationTargetRevision": "8e83fa9dda72b5a509b39457155eac45da4cebcb",
+      "releaseStatus": "PINNED_FROZEN_BASELINE"
+    }
+  },
+  "truthBoundary": {
+    "currentIntegrationMode": "LIVE",
+    "planningAssumption": "EvoForge completion revision 6ee39f9 is pinned; ForgeProof projects only durable ACTUAL run evidence and withholds delivery ACCEPTED until the controller gate, 60-minute report, and independent audit all pass.",
+    "requiredBeforeRelease": [
+      "Pin a real EvoForge completion revision",
+      "Switch FORGEPROOF_RUN_SOURCE from fixture to live",
+      "Attach a real three-round run",
+      "Attach an independent ESCALATE run",
+      "Attach a real unattended run of at least 60 minutes",
+      "Pass the ForgeProof integration gates"
+    ]
+  }
+}

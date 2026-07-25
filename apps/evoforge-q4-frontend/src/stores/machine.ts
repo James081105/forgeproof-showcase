@@ -21,7 +21,7 @@ export const useMachineStore = defineStore('machine', () => {
       meta.value = await api.getStateMachine()
       loaded.value = true
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'failed to load state machine'
+      error.value = e instanceof Error ? e.message : '状态机加载失败'
     } finally {
       loading.value = false
     }

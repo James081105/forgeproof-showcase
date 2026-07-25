@@ -28,7 +28,7 @@
     {
       "id": "EV-SOURCE-LOCK",
       "path": "SOURCE_LOCK.json",
-      "sha256": "675ad3d09f96d5340ed537b84210b8e8bb85f42d33e833f78a2e22b964a16c8a",
+      "sha256": "3e2ebde8ffef113c3f2da9991d628735deb15113b30b887e487c765e0e7a6377",
       "hashMode": "RAW_BYTES",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "SOURCE_LOCK"
@@ -36,7 +36,7 @@
     {
       "id": "EV-CORE-TEST",
       "path": "tests/core.test.ts",
-      "sha256": "ae49b85fe5546207c4e63c9dc463807163bf3227fcf21eb0a3b15dacfdc6be5c",
+      "sha256": "5fe5c3ad05d90872469372c9a5d202b4cb1dfb9d3c15559096c444cd1ec1189b",
       "hashMode": "UTF8_LF",
       "evidenceClass": "OFFLINE_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
@@ -132,7 +132,7 @@
     {
       "id": "EV-INDEX-VALIDATOR-TEST",
       "path": "tests/evidence-index.test.ts",
-      "sha256": "9cf87824ce30138aedb7213b5f8b85a8e651ef48509683a9ef40f354d1c50a60",
+      "sha256": "bf5c7b85d3847ecb29a9c5aca906c2240445115645b23afb3b5752ae74d95a5f",
       "hashMode": "UTF8_LF",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "IMPLEMENTATION_TEST"
@@ -646,6 +646,6 @@
   },
   "integrity": {
     "algorithm": "sha256 of UTF-8 JSON after deleting integrity.indexSha256 and serializing with JSON.stringify(value, null, 2) plus LF",
-    "indexSha256": "46cc8a1cf58c029a641975fc27b1e831334609613400f7f4feb512a5f2006e29"
+    "indexSha256": "e8e05995933a83aec6117a5b19990447e48806ae18061c96805601c946a96f99"
   }
 }

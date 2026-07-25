@@ -16,7 +16,7 @@ defineProps<{
 <template>
   <div class="chain">
     <div class="chain__genesis">
-      <span class="chain__genesis-label">genesis</span>
+      <span class="chain__genesis-label">创世节点</span>
       <code class="chain__genesis-hash">{{ genesisHash ?? '0'.repeat(64) }}</code>
     </div>
     <EventRow
@@ -27,7 +27,7 @@ defineProps<{
       :is-live="live && i === events.length - 1"
     />
     <div v-if="!events.length" class="chain__empty">
-      <span class="anim-blink">▋</span> awaiting first commit…
+      <span class="anim-blink">▋</span> 等待首次提交…
     </div>
   </div>
 </template>

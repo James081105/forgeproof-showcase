@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * EvoForge Q4 - UNIFIED BACKEND INTERFACE
+ * ForgeProof 验真进化场 - UNIFIED BACKEND INTERFACE
  * ============================================================================
  *
  * This is the SINGLE file that defines every backend contract the frontend
@@ -15,25 +15,23 @@
  * implementation contract). Field names match the backend 1:1; the few
  * UI-derived convenience types are marked with a `[UI]` comment.
  *
- * Mock mode (default) serves fixtures.ts so the app runs with zero backend.
+ * This integration build is live-only and never falls back to fixtures.
  * ============================================================================
  */
-
-import { mockAdapter } from './fixtures'
 
 // ---------------------------------------------------------------------------
 // config
 // ---------------------------------------------------------------------------
 
-// guard: import.meta.env is only injected by Vite; in a plain Node/tsx context
-// (e.g. the server adapter importing fixtures) it is undefined.
+// guard: import.meta.env is only injected by Vite; it is undefined in a plain
+// Node/tsx import context.
 const env: Record<string, string | undefined> =
   (import.meta.env ?? {}) as Record<string, string | undefined>
 
-export const API_BASE: string = env.VITE_API_BASE ?? '/api'
+export const API_BASE: string = env.VITE_API_BASE ?? 'http://127.0.0.1:8787'
 
-/** mock is ON unless VITE_USE_MOCK is explicitly "false" */
-export const USE_MOCK: boolean = env.VITE_USE_MOCK !== 'false'
+/** Retained for the header/footer mode badge; this integration is live-only. */
+export const USE_MOCK = false
 
 export const REQUEST_TIMEOUT_MS = 12_000
 
@@ -65,7 +63,14 @@ export type ControllerState = (typeof CONTROLLER_STATES)[number]
 
 export const TERMINAL_STATES: readonly ControllerState[] = ['ACCEPT', 'ESCALATE']
 
-export type EventActor = 'CONTROLLER' | 'RUNNER'
+export type EventActor =
+  | 'CONTROLLER'
+  | 'INVENTORY'
+  | 'TIMELINE'
+  | 'BUILDER'
+  | 'RUNNER'
+  | 'PLAN_AUDIT'
+  | 'VERIFY'
 
 export type ArtifactType =
   | 'SourceVideo'
@@ -80,6 +85,7 @@ export type ArtifactType =
   | 'PatchPlan'
   | 'PendingRepair'
   | 'RepairAttempt'
+  | 'RegressionReport'
   | 'RoleIsolationEvidence'
   | 'ProviderAudit'
   | 'BudgetLedgerEntry'
@@ -88,6 +94,14 @@ export type ArtifactType =
   | 'FinalMismatchReport'
   | 'TerminalRecord'
   | 'ImageCanaryReport'
+  | 'LongRunPlan'
+  | 'LongRunReport'
+  | 'HoldoutFreezeManifest'
+  | 'HoldoutReport'
+  | 'CheckpointRecoveryReport'
+  | 'DemoRehearsalReport'
+  | 'EvidenceManifest'
+  | 'ReleaseGateRecord'
 
 /** every sealed artifact carries these (contracts $defs.* base fields) */
 export interface SealedArtifact {
@@ -166,10 +180,10 @@ export interface EventRecord {
   seq: number
   event_type: string
   state: ControllerState
-  artifact_type: ArtifactType
-  artifact_ref: string
-  artifact_hash: Hash
-  prev_event_hash: Hash
+  artifact_type: ArtifactType | null
+  artifact_ref: string | null
+  artifact_hash: Hash | null
+  prev_event_hash: Hash | null
   event_hash: Hash
   actor: EventActor
   created_at: ISOTime
@@ -241,7 +255,7 @@ export interface RepairAttempt extends SealedArtifact {
 
 /** 它修 (regress) */
 export interface RegressionReport extends SealedArtifact {
-  artifact_type: 'RepairAttempt'
+  artifact_type: 'RegressionReport'
   repair_attempt_ref: string
   regress_pass: boolean
   notes: string
@@ -325,7 +339,7 @@ export type EscalateStopReason =
   | 'BUDGET_EXHAUSTED'
   | 'FATAL'
 
-/** the sealed terminal record - ACCEPT (structurally non-representable) or ESCALATE */
+/** the sealed terminal record - ACCEPT or ESCALATE */
 export type TerminalRecord =
   | {
       record_id: string
@@ -408,6 +422,10 @@ export interface RunSummary {
   gate_fail: number
   created_at: ISOTime
   updated_at: ISOTime
+  execution_status?: string | null
+  completion_status?: string | null
+  delivery_status?: string | null
+  long_run_status?: string | null
 }
 
 export interface RunDetail {
@@ -417,6 +435,23 @@ export interface RunDetail {
   artifacts: Record<string, SealedArtifact>
   terminal: TerminalRecord | null
   current_state: ControllerState
+  execution?: {
+    status: string
+    completion_status?: string
+    completion_error?: string | null
+    completion_event_count?: number
+    long_run_minutes?: number
+    long_run_status?: string
+    long_run_progress?: number
+    long_run_elapsed_ms?: number
+    long_run_required_ms?: number
+    long_run_event_count?: number
+    audit_status?: string
+    audit_error?: string | null
+    delivery_status?: string
+    rounds?: number
+    error?: string | null
+  }
 }
 
 export interface GateReport {
@@ -452,12 +487,13 @@ export interface GateBreakdown {
   fail: number
   unavailable: number
   total: number
-  /** always false - ACCEPT is non-representable */
+  /** true only when every gate check passes */
   all_pass: boolean
 }
 
 export interface RunOutcomeCounts {
   escalated: number
+  failed_uncommitted?: number
   in_flight: number
   clean: number
 }
@@ -498,6 +534,12 @@ export type LogLevel = 'ERROR' | 'WARN' | 'INFO' | 'DEBUG'
 
 export type LogSource =
   | 'CONTROLLER'
+  | 'INVENTORY'
+  | 'TIMELINE'
+  | 'PLAN_AUDIT'
+  | 'BUILDER'
+  | 'RUNNER'
+  | 'VERIFY'
   | 'GATE'
   | 'CANARY'
   | 'PREFLIGHT'
@@ -562,6 +604,10 @@ export const ENDPOINTS = {
     method: 'GET',
     path: '/runs/:runId/gate',
   } as EndpointDef<'/runs/:runId/gate', 'GET', { runId: string }, GateReport>,
+  getOutput: {
+    method: 'GET',
+    path: '/runs/:runId/output',
+  } as EndpointDef<'/runs/:runId/output', 'GET', { runId: string }, string>,
   getCanary: {
     method: 'GET',
     path: '/canary',
@@ -652,7 +698,11 @@ async function request<P extends EndpointName>(
       throw new ApiError('PROVIDER_VIOLATION: 401 unauthorized', 401, name)
     }
     if (!res.ok) {
-      throw new ApiError(`HTTP ${res.status} ${res.statusText}`, res.status, name)
+      const payload = await res.json().catch(() => null) as { error?: string; detail?: string } | null
+      const message = [payload?.error ?? `HTTP ${res.status} ${res.statusText}`, payload?.detail]
+        .filter(Boolean)
+        .join(': ')
+      throw new ApiError(message, res.status, name)
     }
     return await res.json()
   } catch (err) {
@@ -669,7 +719,7 @@ async function request<P extends EndpointName>(
 }
 
 // ---------------------------------------------------------------------------
-// streamRunEvents - real SSE reader or mock replay
+// streamRunEvents - real SSE reader
 // ---------------------------------------------------------------------------
 
 export interface StreamSubscription {
@@ -680,6 +730,7 @@ function streamReal(
   runId: string,
   onEvent: (e: EventRecord) => void,
   signal: AbortSignal,
+  onDisconnect?: () => void,
 ): StreamSubscription {
   const url =
     API_BASE.replace(/\/$/, '') + withParams(ENDPOINTS.streamRunEvents.path, { runId })
@@ -692,7 +743,10 @@ function streamReal(
     }
   }
   const close = () => es.close()
-  es.onerror = () => close()
+  es.onerror = () => {
+    close()
+    if (!signal.aborted) onDisconnect?.()
+  }
   signal.addEventListener('abort', close)
   return { unsubscribe: close }
 }
@@ -723,65 +777,58 @@ function streamLogsReal(
 
 export const api = {
   async listRuns(): Promise<RunSummary[]> {
-    if (USE_MOCK) return mockAdapter.listRuns()
     return (await request('listRuns')) as RunSummary[]
   },
 
   async getRun(runId: string): Promise<RunDetail> {
-    if (USE_MOCK) return mockAdapter.getRun(runId)
     return (await request('getRun', { runId })) as RunDetail
   },
 
   async getEventLog(runId: string): Promise<EventRecord[]> {
-    if (USE_MOCK) return mockAdapter.getEventLog(runId)
     return (await request('getEventLog', { runId })) as EventRecord[]
   },
 
   async getArtifact(runId: string, ref: string): Promise<AnyArtifact> {
-    if (USE_MOCK) return mockAdapter.getArtifact(runId, ref)
     return (await request('getArtifact', { runId, ref })) as AnyArtifact
   },
 
   async getStateMachine(): Promise<StateMachineMeta> {
-    if (USE_MOCK) return mockAdapter.getStateMachine()
     return (await request('getStateMachine')) as StateMachineMeta
   },
 
   async getGate(runId: string): Promise<GateReport> {
-    if (USE_MOCK) return mockAdapter.getGate(runId)
     return (await request('getGate', { runId })) as GateReport
   },
 
+  outputUrl(runId: string): string {
+    return API_BASE.replace(/\/$/, '') + withParams(ENDPOINTS.getOutput.path, { runId })
+  },
+
   async getCanary(): Promise<{ image: ImageCanaryReport; preflight: PreflightReport }> {
-    if (USE_MOCK) return mockAdapter.getCanary()
     return (await request('getCanary')) as { image: ImageCanaryReport; preflight: PreflightReport }
   },
 
   async launchRun(req: LaunchRunRequest): Promise<{ run_id: string }> {
-    if (USE_MOCK) return mockAdapter.launchRun(req)
     return (await request('launchRun', undefined, req)) as { run_id: string }
   },
 
   /**
-   * Subscribe to a run's live event stream. In mock mode this replays the
-   * fixture chain on a timer so the UI animates the loop end-to-end.
+   * Subscribe to a run's persisted event replay and live tail.
    */
   streamRunEvents(
     runId: string,
     onEvent: (e: EventRecord) => void,
     signal: AbortSignal,
+    onDisconnect?: () => void,
   ): StreamSubscription {
-    if (USE_MOCK) return mockAdapter.streamRunEvents(runId, onEvent, signal)
-    return streamReal(runId, onEvent, signal)
+    return streamReal(runId, onEvent, signal, onDisconnect)
   },
 
   async getStatus(): Promise<ControllerStatus> {
-    if (USE_MOCK) return mockAdapter.getStatus()
     return (await request('getStatus')) as ControllerStatus
   },
 
   async getLogs(filter?: LogFilter): Promise<LogEntry[]> {
-    if (USE_MOCK) return mockAdapter.getLogs(filter)
     const query: Record<string, string> = {}
     if (filter?.level?.length) query.level = filter.level.join(',')
     if (filter?.source?.length) query.source = filter.source.join(',')
@@ -789,9 +836,8 @@ export const api = {
     return (await request('getLogs', undefined, undefined, query)) as LogEntry[]
   },
 
-  /** Live tail of new log entries. In mock mode replays the log on a timer. */
+  /** Live tail of newly persisted log entries. */
   streamLogs(onEntry: (e: LogEntry) => void, signal: AbortSignal): StreamSubscription {
-    if (USE_MOCK) return mockAdapter.streamLogs(onEntry, signal)
     return streamLogsReal(onEntry, signal)
   },
 }

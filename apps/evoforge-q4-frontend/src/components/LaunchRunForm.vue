@@ -6,7 +6,7 @@ import type { LaunchRunRequest } from '@/api/endpoints'
 
 /**
  * Launch a new forge run: source title + task brief (+ optional duration).
- * Posts to the API layer (mock ok). On success navigates to the run detail.
+ * Posts to the live API layer. On success navigates to the run detail.
  */
 const emit = defineEmits<{ launched: [runId: string] }>()
 
@@ -38,7 +38,7 @@ async function submit() {
     emit('launched', id)
     router.push({ name: 'run-detail', params: { id } })
   } else {
-    error.value = runs.error ?? 'launch failed'
+    error.value = runs.error ?? '启动失败'
   }
 }
 </script>
@@ -46,29 +46,29 @@ async function submit() {
 <template>
   <form class="lrf" @submit.prevent="submit">
     <label class="lrf__field">
-      <span class="lrf__label">source title</span>
+      <span class="lrf__label">来源标题</span>
       <input
         v-model="title"
         type="text"
         class="lrf__input"
-        placeholder="递归与分治 · 讲解视频复刻"
+        placeholder="递归与分治 · 验真任务"
         maxlength="120"
       />
     </label>
 
     <label class="lrf__field">
-      <span class="lrf__label">task brief</span>
+      <span class="lrf__label">任务说明</span>
       <textarea
         v-model="brief"
         class="lrf__input lrf__input--area"
         rows="4"
         placeholder="复刻一段约3分钟的讲解视频：单文件 HTML，自带播放控制与字幕轨，无外部资源依赖……"
-        maxlength="800"
+        maxlength="12000"
       />
     </label>
 
     <label class="lrf__field lrf__field--sm">
-      <span class="lrf__label">duration (sec) · optional</span>
+      <span class="lrf__label">时长（秒）· 可选</span>
       <input
         v-model.number="durationSec"
         type="number"
@@ -80,12 +80,12 @@ async function submit() {
 
     <div class="lrf__actions">
       <button type="submit" class="btn btn--primary" :disabled="!canSubmit">
-        <span v-if="!submitting">▶ forge run</span>
-        <span v-else class="lrf__busy">sealing…</span>
+        <span v-if="!submitting">▶ 启动锻造</span>
+        <span v-else class="lrf__busy">封存中…</span>
       </button>
       <span v-if="error" class="lrf__error">{{ error }}</span>
       <span v-else class="lrf__hint">
-        model proposes · deterministic code advances state
+        模型提出方案 · 确定性代码推进状态
       </span>
     </div>
   </form>

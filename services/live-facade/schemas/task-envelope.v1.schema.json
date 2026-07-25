@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forgeproof.dev/schemas/task-envelope.v1.schema.json",
+  "title": "ForgeProof Agent Task Envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "taskId", "depth", "provider", "model", "kind", "baseSha",
+    "readSet", "writeScope", "acceptance", "deadlineAt", "maxChildren"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "forgeproof.task-envelope.v1" },
+    "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$" },
+    "parentTaskId": { "type": ["string", "null"], "minLength": 3 },
+    "depth": { "type": "integer", "minimum": 0, "maximum": 16 },
+    "provider": { "enum": ["CODEX", "CLAUDE_CLI"] },
+    "model": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["ARCHITECTURE", "CODE", "TEST", "REVIEW", "RESEARCH", "DOCS", "RED_TEAM"] },
+    "baseSha": { "type": "string", "minLength": 1 },
+    "branch": { "type": ["string", "null"] },
+    "worktree": { "type": ["string", "null"] },
+    "readSet": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "writeScope": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "acceptance": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "deadlineAt": { "type": "string", "minLength": 20 },
+    "maxChildren": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "tokenBudget": { "type": "integer", "minimum": 1 },
+    "retryLimit": { "type": "integer", "minimum": 0, "maximum": 2 }
+  }
+}

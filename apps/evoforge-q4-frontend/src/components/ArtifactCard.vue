@@ -13,7 +13,22 @@ const props = defineProps<{
   refLabel?: string
 }>()
 
-const typeLabel = computed(() => props.artifact.artifact_type.replace(/([A-Z])/g, ' $1').trim())
+const typeLabel = computed(() => {
+  const labels: Record<string, string> = {
+    SourceVideo: '源视频',
+    HtmlArtifact: 'HTML 制品',
+    RenderArtifact: '渲染制品',
+    VerificationReport: '验证报告',
+    PatchPlan: '补丁计划',
+    RepairAttempt: '修复尝试',
+    RegressionReport: '回归报告',
+    Checkpoint: '检查点',
+    TerminalRecord: '终态记录',
+    ProviderAudit: '提供方审计',
+    ImageCanaryReport: '图像金丝雀报告',
+  }
+  return labels[props.artifact.artifact_type] ?? props.artifact.artifact_type
+})
 </script>
 
 <template>
@@ -23,8 +38,8 @@ const typeLabel = computed(() => props.artifact.artifact_type.replace(/([A-Z])/g
         <span class="acard__type">{{ typeLabel }}</span>
         <span v-if="refLabel" class="acard__ref">{{ refLabel }}</span>
       </div>
-      <span class="acard__seal" title="hash-verified · schema-locked">
-        <span class="acard__seal-mark">✓</span> sealed
+      <span class="acard__seal" title="哈希已验证 · 模式已锁定">
+        <span class="acard__seal-mark">✓</span> 已封存
       </span>
     </header>
 
@@ -34,11 +49,11 @@ const typeLabel = computed(() => props.artifact.artifact_type.replace(/([A-Z])/g
         <dd><HashBadge :hash="artifact.sha256" copy /></dd>
       </div>
       <div class="acard__field">
-        <dt>scope</dt>
+        <dt>范围</dt>
         <dd>{{ artifact.scope }}</dd>
       </div>
       <div class="acard__field">
-        <dt>created</dt>
+        <dt>创建时间</dt>
         <dd>{{ artifact.created_at }}</dd>
       </div>
     </dl>

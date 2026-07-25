@@ -29,6 +29,16 @@ const tone = computed(() => {
       return 'grey'
   }
 })
+
+const realityLabel = computed(() => {
+  const labels: Record<StateReality, string> = {
+    real: '已实现',
+    partial: '部分实现',
+    'not-implemented': '尚未实现',
+    blocked: '已阻断',
+  }
+  return labels[props.reality]
+})
 </script>
 
 <template>
@@ -43,7 +53,7 @@ const tone = computed(() => {
         'snode--terminal': terminal,
       },
     ]"
-    :title="`${state} · ${reality}`"
+    :title="`${state} · ${realityLabel}`"
   >
     <span class="snode__dot"></span>
     <span class="snode__name">{{ state }}</span>
@@ -78,11 +88,11 @@ const tone = computed(() => {
 }
 
 @each $name, $color in (
-  green: $green,
-  amber: $amber,
-  pink: $pink,
-  cyan: $cyan,
-  grey: $ink-faint,
+  "green": $green,
+  "amber": $amber,
+  "pink": $pink,
+  "cyan": $cyan,
+  "grey": $ink-faint,
 ) {
   .snode--#{$name} .snode__dot {
     background: $color;

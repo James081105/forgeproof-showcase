@@ -21,7 +21,21 @@ const error = ref<string | null>(null)
 
 // filters
 const LEVELS: LogLevel[] = ['ERROR', 'WARN', 'INFO', 'DEBUG']
-const SOURCES: LogSource[] = ['CONTROLLER', 'GATE', 'CANARY', 'PREFLIGHT', 'MODEL', 'SYSTEM']
+const SOURCES: LogSource[] = [
+  'CONTROLLER',
+  'INVENTORY',
+  'TIMELINE',
+  'PLAN_AUDIT',
+  'BUILDER',
+  'RUNNER',
+  'VERIFY',
+  'GATE',
+  'CANARY',
+  'PREFLIGHT',
+  'MODEL',
+  'ADAPTER',
+  'SYSTEM',
+]
 const activeLevels = ref<Set<LogLevel>>(new Set(LEVELS))
 const activeSources = ref<Set<LogSource>>(new Set(SOURCES))
 const q = ref('')
@@ -55,6 +69,16 @@ const counts = computed(() => {
 const tailing = ref(false)
 let sub: StreamSubscription | null = null
 let controller: AbortController | null = null
+let pollTimer: number | null = null
+
+async function refreshEntries() {
+  try {
+    entries.value = await api.getLogs()
+    error.value = null
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '日志加载失败'
+  }
+}
 
 function startTail() {
   if (tailing.value) return
@@ -67,6 +91,8 @@ function startTail() {
     },
     controller.signal,
   )
+  void refreshEntries()
+  pollTimer = window.setInterval(() => void refreshEntries(), 2_000)
 }
 
 function stopTail() {
@@ -74,24 +100,28 @@ function stopTail() {
   sub = null
   controller?.abort()
   controller = null
+  if (pollTimer !== null) window.clearInterval(pollTimer)
+  pollTimer = null
   tailing.value = false
 }
 
 onMounted(async () => {
   loading.value = true
-  try {
-    entries.value = await api.getLogs()
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : 'failed to load logs'
-  } finally {
-    loading.value = false
-  }
+  await refreshEntries()
+  loading.value = false
+  startTail()
 })
 
 onBeforeUnmount(stopTail)
 
 const SOURCE_TONE: Record<LogSource, string> = {
   CONTROLLER: 'cyan',
+  INVENTORY: 'amber',
+  TIMELINE: 'amber',
+  PLAN_AUDIT: 'amber',
+  BUILDER: 'green',
+  RUNNER: 'cyan',
+  VERIFY: 'cyan',
   GATE: 'pink',
   CANARY: 'amber',
   PREFLIGHT: 'amber',
@@ -123,11 +153,11 @@ function stamp(): string {
 function downloadLog(): void {
   const lines = filtered.value.map(fmtEntry).join('\n')
   const header =
-    `# evoforge-q4 controller log\n` +
-    `# exported ${new Date().toISOString()}\n` +
-    `# ${filtered.value.length} lines (filters: level=[${[...activeLevels.value].join(
+    `# evoforge-q4 控制器日志\n` +
+    `# 导出时间 ${new Date().toISOString()}\n` +
+    `# ${filtered.value.length} 行（筛选：级别=[${[...activeLevels.value].join(
       ',',
-    )}] source=[${[...activeSources.value].join(',')}] q="${q.value || ''}")\n\n`
+    )}] 来源=[${[...activeSources.value].join(',')}] 关键词="${q.value || ''}"）\n\n`
   downloadText(`evoforge-q4-${stamp()}.log`, header + lines, 'text/plain')
 }
 
@@ -143,14 +173,13 @@ function downloadJson(): void {
 <template>
   <div class="page">
     <header class="page__header">
-      <span class="eyebrow">observability</span>
-      <h1 class="page__title">Log</h1>
+      <span class="eyebrow">可观测性</span>
+      <h1 class="page__title">日志</h1>
       <p class="page__lede">
-        Structured, leveled controller log - not plain text. Each line carries a
-        level badge (<code class="kbd">[ERROR]</code> / <code class="kbd">[WARN]</code>
-        / <code class="kbd">[INFO]</code> / <code class="kbd">[DEBUG]</code>), a
-        source subsystem, a timestamp, and structured fields. Filter by level /
-        source / text, or tail live.
+        结构化分级控制器日志。每行包含级别徽标（<code class="kbd">[ERROR]</code> /
+        <code class="kbd">[WARN]</code> / <code class="kbd">[INFO]</code> /
+        <code class="kbd">[DEBUG]</code>）、来源子系统、时间戳和结构化字段。
+        可按级别、来源或文本筛选，也可实时追踪。
       </p>
     </header>
 
@@ -158,7 +187,7 @@ function downloadJson(): void {
     <Panel flush class="filters">
       <div class="filters__row">
         <div class="filter-group">
-          <span class="filter-group__k">level</span>
+          <span class="filter-group__k">级别</span>
           <button
             v-for="lv in LEVELS"
             :key="lv"
@@ -174,7 +203,7 @@ function downloadJson(): void {
         </div>
 
         <div class="filter-group filter-group--r">
-          <span class="filter-group__k">source</span>
+          <span class="filter-group__k">来源</span>
           <button
             v-for="s in SOURCES"
             :key="s"
@@ -192,33 +221,33 @@ function downloadJson(): void {
           v-model="q"
           type="search"
           class="search"
-          placeholder="filter message / source / run_id / fields…"
+          placeholder="筛选消息 / 来源 / run_id / 字段…"
         />
         <button
           class="btn"
           :class="tailing ? 'btn--danger' : 'btn--primary'"
           @click="tailing ? stopTail() : startTail()"
         >
-          <span v-if="!tailing">▶ tail live</span>
-          <span v-else>■ stop tail</span>
+          <span v-if="!tailing">▶ 实时追踪</span>
+          <span v-else>■ 停止追踪</span>
         </button>
         <span class="dl-group">
-          <button class="btn btn--ghost" :disabled="!filtered.length" title="download filtered log as text" @click="downloadLog">
+          <button class="btn btn--ghost" :disabled="!filtered.length" title="将筛选日志下载为文本" @click="downloadLog">
             ↓ .log
           </button>
-          <button class="btn btn--ghost" :disabled="!filtered.length" title="download filtered log as JSON" @click="downloadJson">
+          <button class="btn btn--ghost" :disabled="!filtered.length" title="将筛选日志下载为 JSON" @click="downloadJson">
             ↓ .json
           </button>
         </span>
-        <span class="filter-count">{{ filtered.length }} / {{ entries.length }} lines</span>
+        <span class="filter-count">{{ filtered.length }} / {{ entries.length }} 行</span>
       </div>
     </Panel>
 
     <!-- log stream -->
-    <Panel eyebrow="tail" :title="`controller log · ${filtered.length}`" scan flush>
-      <div v-if="loading" class="empty">loading…</div>
+    <Panel eyebrow="追踪" :title="`控制器日志 · ${filtered.length}`" scan flush>
+      <div v-if="loading" class="empty">加载中…</div>
       <div v-else-if="error" class="empty err">{{ error }}</div>
-      <div v-else-if="!filtered.length" class="empty">no log lines match the filter</div>
+      <div v-else-if="!filtered.length" class="empty">没有符合筛选条件的日志</div>
 
       <div v-else class="log">
         <div
@@ -239,7 +268,7 @@ function downloadJson(): void {
           <button
             v-if="e.run_id"
             class="logrow__run"
-            :title="`open run ${e.run_id}`"
+            :title="`打开运行 ${e.run_id}`"
             @click="openRun(e.run_id)"
           >
             {{ e.run_id.slice(0, 14) }}…

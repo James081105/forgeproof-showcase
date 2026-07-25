@@ -48,11 +48,11 @@ withDefaults(
 }
 
 @each $name, $color in (
-  green: $green,
-  amber: $amber,
-  pink: $pink,
-  cyan: $cyan,
-  grey: $ink,
+  "green": $green,
+  "amber": $amber,
+  "pink": $pink,
+  "cyan": $cyan,
+  "grey": $ink,
 ) {
   .stat--#{$name} .stat__value {
     color: $color;

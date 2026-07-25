@@ -11,8 +11,8 @@ withDefaults(
 </script>
 
 <template>
-  <span class="sdot" :class="[`sdot--${tone}`, { 'sdot--pulse': pulse }]" role="img">
-    <span class="sdot__core"></span>
+  <span class="sdot" :class="[`sdot--${tone}`, { 'sdot--pulse': pulse }]">
+    <span class="sdot__core" aria-hidden="true"></span>
     <span v-if="label" class="sdot__label">{{ label }}</span>
   </span>
 </template>
@@ -43,11 +43,11 @@ withDefaults(
 }
 
 @each $name, $color in (
-  green: $green,
-  amber: $amber,
-  pink: $pink,
-  cyan: $cyan,
-  grey: $ink-faint,
+  "green": $green,
+  "amber": $amber,
+  "pink": $pink,
+  "cyan": $cyan,
+  "grey": $ink-faint,
 ) {
   .sdot--#{$name} .sdot__core {
     background: $color;

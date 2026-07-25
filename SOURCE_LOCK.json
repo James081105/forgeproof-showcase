@@ -5,11 +5,11 @@
   "sources": {
     "evoforge": {
       "repository": "https://github.com/AdventureX-Ciallo/evoforge-q4",
-      "observedReferenceRevision": "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902",
+      "observedReferenceRevision": "6ee39f9863b5268a154c4a88e8646fe636a356a6",
       "developmentRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
-      "completionRevision": null,
-      "implementationStatus": "CANDIDATE_8_OF_12",
-      "releaseStatus": "BLOCKED_UNTIL_LIVE_GATES_PASS"
+      "completionRevision": "6ee39f9863b5268a154c4a88e8646fe636a356a6",
+      "implementationStatus": "PHASE_B_STATE_CHAIN_COMPLETE",
+      "releaseStatus": "LIVE_GATES_IN_PROGRESS"
     },
     "buildPassportPro": {
       "repository": "https://github.com/AdventureX-Ciallo/build-passport-pro",
@@ -18,8 +18,8 @@
     }
   },
   "truthBoundary": {
-    "currentIntegrationMode": "OFFLINE_FIXTURE",
-    "planningAssumption": "EvoForge f7f0259 is the latest observed Candidate, but ACCEPT remains non-representable and live release gates are unavailable; ForgeProof may build only integration components that do not require a completed live run.",
+    "currentIntegrationMode": "LIVE",
+    "planningAssumption": "EvoForge completion revision 6ee39f9 is pinned; ForgeProof projects only durable ACTUAL run evidence and withholds delivery ACCEPTED until the controller gate, 60-minute report, and independent audit all pass.",
     "requiredBeforeRelease": [
       "Pin a real EvoForge completion revision",
       "Switch FORGEPROOF_RUN_SOURCE from fixture to live",

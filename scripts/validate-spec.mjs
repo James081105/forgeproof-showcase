@@ -64,16 +64,18 @@ assert.equal(
 );
 assert.equal(
   sourceLock.sources.evoforge.observedReferenceRevision,
-  "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902"
+  "6ee39f9863b5268a154c4a88e8646fe636a356a6"
 );
-assert.equal(sourceLock.sources.evoforge.completionRevision, null);
-assert.equal(sourceLock.sources.evoforge.implementationStatus, "CANDIDATE_8_OF_12");
-assert.equal(sourceLock.truthBoundary.currentIntegrationMode, "OFFLINE_FIXTURE");
+assert.equal(sourceLock.sources.evoforge.completionRevision, "6ee39f9863b5268a154c4a88e8646fe636a356a6");
+assert.equal(sourceLock.sources.evoforge.implementationStatus, "PHASE_B_STATE_CHAIN_COMPLETE");
+assert.equal(sourceLock.truthBoundary.currentIntegrationMode, "LIVE");
 
 const markdownFiles = [
   "README.md",
   "AGENTS.md",
-  ...(await readdir(path.join(root, "docs"))).map((name) => path.join("docs", name))
+  ...(await readdir(path.join(root, "docs"), { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => path.join("docs", entry.name))
 ];
 const localLinkPattern = /\[[^\]]+\]\((?!https?:\/\/|#)([^)#]+)(?:#[^)]+)?\)/g;
 for (const markdownPath of markdownFiles) {

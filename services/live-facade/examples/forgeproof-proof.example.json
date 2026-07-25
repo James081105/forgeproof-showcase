@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "forgeproof.proof.v1",
+  "runId": "run_fixture_01",
+  "sourceMode": "OFFLINE_FIXTURE",
+  "manifestHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "computedAt": "2026-07-25T11:03:10.000Z",
+  "valid": true,
+  "metrics": {
+    "implementedStateCount": 12,
+    "successfulPathStateCount": 11,
+    "escalateNegativeCovered": 1,
+    "autonomousRounds": 3,
+    "unattendedMinutes": 63,
+    "humanEventsBetweenRounds": 0,
+    "assetRegenerationCount": 1,
+    "codeRepairCount": 1,
+    "regressionPassCount": 2,
+    "finalGatePassed": 1
+  },
+  "claims": [
+    {
+      "claimKey": "autonomous_loop",
+      "status": "PASS",
+      "ruleVersion": "1",
+      "evidenceRefs": ["round:1", "round:2", "round:3"]
+    },
+    {
+      "claimKey": "multimodal_asset_repair",
+      "status": "PASS",
+      "ruleVersion": "1",
+      "evidenceRefs": ["finding_asset", "repair_asset", "reg_asset"]
+    },
+    {
+      "claimKey": "interaction_code_repair",
+      "status": "PASS",
+      "ruleVersion": "1",
+      "evidenceRefs": ["finding_button", "repair_button", "reg_button"]
+    },
+    {
+      "claimKey": "long_run_stability",
+      "status": "PASS",
+      "ruleVersion": "1",
+      "evidenceRefs": ["cp_1", "cp_2", "recovery_1"]
+    }
+  ],
+  "validationErrors": []
+}

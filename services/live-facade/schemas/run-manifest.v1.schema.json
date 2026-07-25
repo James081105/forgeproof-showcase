@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forgeproof.dev/schemas/run-manifest.v1.schema.json",
+  "title": "ForgeProof Run Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "mode",
+    "input",
+    "source",
+    "timing",
+    "status",
+    "stateCoverage",
+    "rounds",
+    "longRun",
+    "eventChain"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "forgeproof.run-manifest.v1" },
+    "runId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$" },
+    "mode": { "enum": ["LIVE", "RECORDED_ACTUAL_RUN", "OFFLINE_FIXTURE"] },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requirementCard", "styleReference", "requirementHash"],
+      "properties": {
+        "requirementCard": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "styleReference": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "requirementHash": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evoforgeRevision", "forgeproofRevision", "bppRevision"],
+      "properties": {
+        "evoforgeRevision": { "type": "string", "minLength": 1 },
+        "forgeproofRevision": { "type": "string", "minLength": 1 },
+        "bppRevision": { "type": "string", "minLength": 1 }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startedAt", "endedAt"],
+      "properties": {
+        "startedAt": { "$ref": "#/$defs/timestamp" },
+        "endedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "status": { "enum": ["RUNNING", "ACCEPT", "ESCALATE", "FAILED"] },
+    "stateCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["implemented", "visited", "terminal"],
+      "properties": {
+        "implemented": {
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/state" }
+        },
+        "visited": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/state" }
+        },
+        "terminal": { "enum": ["ACCEPT", "ESCALATE", "FAILED", "RUNNING"] }
+      }
+    },
+    "rounds": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/round" }
+    },
+    "longRun": { "$ref": "#/$defs/longRun" },
+    "eventChain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "eventCount", "headHash"],
+      "properties": {
+        "algorithm": { "const": "SHA-256" },
+        "eventCount": { "type": "integer", "minimum": 1 },
+        "headHash": { "$ref": "#/$defs/hex64" }
+      }
+    }
+  },
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "timestamp": { "type": "string", "minLength": 20, "maxLength": 40 },
+    "state": {
+      "enum": [
+        "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
+        "TRIAGE", "REPAIR", "REGRESSION", "CHECKPOINT", "ACCEPT", "ESCALATE"
+      ]
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifactId", "kind", "relativePath", "mediaType", "byteSize",
+        "sha256", "createdAt", "producer", "round", "sourceEventId"
+      ],
+      "properties": {
+        "artifactId": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": ["CODE", "ASSET", "SCREENSHOT", "TRACE", "REPORT", "DIFF", "LOG", "METRIC"]
+        },
+        "relativePath": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "pattern": "(^[A-Za-z]:)|(^[/\\\\])|(^|[/\\\\])\\.\\.([/\\\\]|$)" }
+        },
+        "mediaType": { "type": "string", "minLength": 1 },
+        "byteSize": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/hex64" },
+        "createdAt": { "$ref": "#/$defs/timestamp" },
+        "producer": { "enum": ["BUILDER", "ASSET", "VERIFY", "RUNNER", "CONTROLLER", "PROJECTOR"] },
+        "round": { "type": "integer", "minimum": 1 },
+        "sourceEventId": { "type": "string", "minLength": 1 },
+        "replacesArtifactId": { "type": "string", "minLength": 1 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findingId", "category", "severity", "evidenceRefs", "createdAt"],
+      "properties": {
+        "findingId": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": ["LAYOUT", "ASSET_OFF_TOPIC", "STYLE_CONFLICT", "INTERACTION", "RESPONSIVE", "CONTENT", "OTHER"]
+        },
+        "severity": { "enum": ["MINOR", "MAJOR", "BLOCKER"] },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "createdAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "repair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repairId", "findingIds", "decision", "oldArtifactHashes",
+        "newArtifactHashes", "rerenderEventId", "createdAt"
+      ],
+      "properties": {
+        "repairId": { "type": "string", "minLength": 1 },
+        "findingIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "decision": { "enum": ["PATCH_CODE", "REGENERATE_ASSET", "BOTH"] },
+        "oldArtifactHashes": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hex64" }
+        },
+        "newArtifactHashes": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hex64" }
+        },
+        "rerenderEventId": { "type": "string", "minLength": 1 },
+        "createdAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "regression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["regressionId", "repairId", "subjectHashes", "verdict", "evidenceRefs", "createdAt"],
+      "properties": {
+        "regressionId": { "type": "string", "minLength": 1 },
+        "repairId": { "type": "string", "minLength": 1 },
+        "subjectHashes": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hex64" }
+        },
+        "verdict": { "enum": ["PASS", "FAIL", "ERROR"] },
+        "evidenceRefs": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "createdAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "round": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["round", "startedAt", "endedAt", "artifacts", "findings", "repairs", "regressions", "metrics"],
+      "properties": {
+        "round": { "type": "integer", "minimum": 1 },
+        "startedAt": { "$ref": "#/$defs/timestamp" },
+        "endedAt": { "$ref": "#/$defs/timestamp" },
+        "artifacts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/artifact" } },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+        "repairs": { "type": "array", "items": { "$ref": "#/$defs/repair" } },
+        "regressions": { "type": "array", "items": { "$ref": "#/$defs/regression" } },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "longRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startedAt", "endedAt", "unattendedMinutes", "humanEventsBetweenRounds",
+        "checkpoints", "recoveryEvents", "cost", "metricSeries"
+      ],
+      "properties": {
+        "startedAt": { "$ref": "#/$defs/timestamp" },
+        "endedAt": { "$ref": "#/$defs/timestamp" },
+        "unattendedMinutes": { "type": "number", "minimum": 0 },
+        "humanEventsBetweenRounds": { "type": "integer", "minimum": 0 },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["checkpointId", "createdAt", "requirementHash"],
+            "properties": {
+              "checkpointId": { "type": "string", "minLength": 1 },
+              "createdAt": { "$ref": "#/$defs/timestamp" },
+              "requirementHash": { "$ref": "#/$defs/hex64" }
+            }
+          }
+        },
+        "recoveryEvents": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["eventId", "createdAt", "checkpointId", "outcome"],
+            "properties": {
+              "eventId": { "type": "string", "minLength": 1 },
+              "createdAt": { "$ref": "#/$defs/timestamp" },
+              "checkpointId": { "type": "string", "minLength": 1 },
+              "outcome": { "enum": ["RESUMED", "FAILED"] }
+            }
+          }
+        },
+        "cost": {
+          "type": "object", "additionalProperties": false,
+          "required": ["inputTokens", "outputTokens", "imageCalls", "amount", "currency"],
+          "properties": {
+            "inputTokens": { "type": "integer", "minimum": 0 },
+            "outputTokens": { "type": "integer", "minimum": 0 },
+            "imageCalls": { "type": "integer", "minimum": 0 },
+            "amount": { "type": "number", "minimum": 0 },
+            "currency": { "type": "string", "minLength": 3, "maxLength": 8 }
+          }
+        },
+        "metricSeries": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["timestamp", "metric", "value"],
+            "properties": {
+              "timestamp": { "$ref": "#/$defs/timestamp" },
+              "metric": { "type": "string", "minLength": 1 },
+              "value": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

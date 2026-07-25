@@ -1,5 +1,9 @@
 # EvoForge Q4 · Frontend
 
+> Integration checkout: this copy is wired exclusively to the live ForgeProof
+> facade in `../backend`. The fixture adapter and legacy frontend-side server
+> were removed; the default API is `http://127.0.0.1:8787`.
+
 A Vue 3 + SCSS observability & control dashboard for the **EvoForge Q4**
 controller — the AdventureX 2026 StepFun Q4 unattended self-evolving
 front-end factory (讲解视频复刻). It visualizes the deterministic 12-state
@@ -8,16 +12,16 @@ gate-v2 terminal record, and the provider canary/preflight.
 
 - **Stack:** Vue 3 · Vite · TypeScript · Pinia · vue-router · **SCSS only (no Tailwind)**
 - **Style:** dark terminal · restrained neon · 8-bit cross + dot-matrix decor · moderate animation
-- **Backend:** the EvoForge Q4 repo is a **headless CLI controller** (not an
-  HTTP server). This frontend ships with a faithful mock so it runs with zero
-  backend; a thin adapter (`server/`) calls the **real** backend code for the
-  key-free deterministic paths - flip one env var to use it.
+- **Backend:** the sibling `../backend` package provides the persisted ForgeProof
+  REST/SSE facade. This integration checkout is live-only and has no fixture
+  fallback in its API client.
 
 ## Run
 
 ```bash
 pnpm install
-pnpm dev        # mock mode, zero backend
+pnpm serve      # ForgeProof facade on http://127.0.0.1:8787
+pnpm dev        # frontend on http://127.0.0.1:5173
 pnpm build      # vue-tsc type-check + vite build
 pnpm preview    # serve the production build
 ```
@@ -30,56 +34,45 @@ interface**. It holds, in one place:
 - every TypeScript type (lifted 1:1 from the backend's `schemas/contracts.v2.json`),
 - the `ENDPOINTS` registry (method + path per call),
 - the `request()` fetch client + `streamRunEvents` SSE reader,
-- the mock toggle.
+- the live API base URL.
 
-To go live: set `VITE_API_BASE` and `VITE_USE_MOCK=false` (see
-[`.env.example`](.env.example)), and adjust paths in `ENDPOINTS` if your server
-differs. Everything else — stores, components, views — follows automatically.
+Set `VITE_API_BASE` when the facade is not running on its default address (see
+[`.env.example`](.env.example)). Everything else — stores, components, and
+views — follows the `ENDPOINTS` registry automatically.
 
-Mock fixtures live in [`src/api/fixtures.ts`](src/api/fixtures.ts) (a complete
-run with a linked event chain, 15 gate checks, and an ESCALATE terminal record);
-referenced only in mock mode.
+## Live backend connection
 
-## Real backend connection (the `server/` adapter)
+The sibling `../backend/src/server.mjs` facade serves the contract from
+`endpoints.ts`, persists every run under its runtime data directory, and streams
+new events and structured logs over SSE:
 
-The backend repo has **no HTTP server**, so "connecting" means a thin
-`node:http` bridge that imports the real controller and serves the
-`endpoints.ts` contract. [`server/index.ts`](server/index.ts) does exactly that:
+| Route | Behavior |
+|-------|----------|
+| `POST /runs` | Creates one persisted run and starts asynchronous execution |
+| `GET /runs/:id` | Returns the current snapshot, artifacts, and terminal record |
+| `GET /runs/:id/events` · `/stream` | Replays and tails the SHA-256-linked event chain |
+| `GET /runs/:id/gate` · `/artifacts/:ref` | Returns data for that exact run |
+| `GET /status` · `/logs` · `/logs/stream` | Projects persisted runtime observability |
+| `GET /state-machine` · `/canary` | Returns controller metadata and provider preflight |
 
-| Route | Real (key-free) | Mock fallback |
-|-------|:---:|:---:|
-| `GET /state-machine` | ✅ `CONTROLLER_STATES` from `state-machine.ts` | |
-| `GET /canary` (preflight) | ✅ `runPreflight()` over the vendored contract | |
-| `POST /runs` | ✅ `runStepChain()` - real hash-chained event log | |
-| `GET /runs/:id/events` · `/stream` | ✅ the real persisted chain | |
-| `GET /runs` · `/runs/:id` · `/gate` · `/artifacts` | | ✅ fixture-backed |
-| `GET /canary` (image part) | | ✅ needs Chromium |
-
-A real gate / canary-live needs the StepFun model (`STEPFUN_API_KEY`) +
-Chromium; those stay mock-fallback until a keyed path is wired.
-
-Run it (the backend repo must be a sibling, installed once):
+Run both packages:
 
 ```bash
-# one-time: install the backend's deps
-cd ../evoforge-q4-backend && npm install && cd -
-
-# start the adapter
-pnpm serve                       # http://localhost:8787
+# from integration/frontend
+pnpm serve
 
 # then point the frontend at it (separate shell)
-VITE_API_BASE=http://localhost:8787 VITE_USE_MOCK=false pnpm dev
+pnpm dev
 ```
 
-`GET /` on the adapter reports which routes are real vs fallback. Override the
-backend path with `EVOFORGE_BACKEND_PATH=...`; the port with `PORT=...`.
+`GET http://127.0.0.1:8787/` reports facade health and active runs.
 
 
 ## Project structure
 
 ```
 src/
-  api/            endpoints.ts (★ unified interface) + fixtures.ts (mock)
+  api/            endpoints.ts (★ unified live interface)
   stores/         runs.ts (runs + live stream) · machine.ts (state-machine meta)
   composables/    useClipboard
   utils/          hash.ts (shortHash, shortTime, reality labels)
@@ -115,7 +108,7 @@ Decoration (dot-grid, `+` cross, bracket corners, scanlines) is in
 
 ## Honesty
 
-This is a **frontend**. The mock mode runs the full UX with no backend — it
-does not imply the controller is real. Types faithfully mirror
-`contracts.v2.json`; the few UI-derived aggregates (e.g. `RunSummary`) are
-marked `[UI]` in `endpoints.ts`.
+The UI only displays facts returned by the persisted facade. Provider and image
+evidence that was not executed remains `NO-GO`, `FAIL`, or `UNAVAILABLE`; the
+frontend does not substitute fixture values. Types faithfully mirror the
+backend contract, with UI-derived aggregates marked `[UI]` in `endpoints.ts`.

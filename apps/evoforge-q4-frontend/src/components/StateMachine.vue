@@ -5,7 +5,7 @@ import StateNode from './StateNode.vue'
 
 /**
  * The 12-state controller diagram. Linear chain for the non-terminal states,
- * then a vertical fork at CHECKPOINT -> { ACCEPT (blocked) | ESCALATE }.
+ * then a vertical fork at CHECKPOINT -> { ACCEPT | ESCALATE }.
  * The current state pulses; wired-path states are highlighted.
  */
 const props = defineProps<{
@@ -52,10 +52,11 @@ function realityOf(s: string) {
           <StateNode
             :state="terminals[0]!"
             :reality="realityOf(terminals[0]!)"
-            :blocked="true"
+            :wired="true"
             :terminal="true"
+            :current="terminals[0] === current"
           />
-          <span class="sm__fork-note">non-representable</span>
+          <span class="sm__fork-note">已实现终态 · 由证据门禁控制</span>
         </div>
         <div class="sm__branch">
           <span class="sm__conn" aria-hidden="true">→</span>
@@ -64,18 +65,19 @@ function realityOf(s: string) {
             :reality="realityOf(terminals[1]!)"
             :wired="true"
             :terminal="true"
+            :current="terminals[1] === current"
           />
-          <span class="sm__fork-note">real terminal · sealed by gate-v2</span>
+          <span class="sm__fork-note">真实终态 · 由 gate-v2 封存</span>
         </div>
       </div>
     </div>
 
     <div v-if="legend" class="sm__legend">
-      <span><i class="ldot ldot--green"></i> real</span>
-      <span><i class="ldot ldot--amber"></i> partial</span>
-      <span><i class="ldot ldot--grey"></i> not yet</span>
-      <span><i class="ldot ldot--pink"></i> blocked</span>
-      <span class="sm__legend-note">wired path today: BUILD → … → CHECKPOINT → ESCALATE</span>
+      <span><i class="ldot ldot--green"></i> 已实现</span>
+      <span><i class="ldot ldot--amber"></i> 部分实现</span>
+      <span><i class="ldot ldot--grey"></i> 尚未实现</span>
+      <span><i class="ldot ldot--pink"></i> 已阻断</span>
+      <span class="sm__legend-note">12 个状态全部实现：PREFLIGHT → … → CHECKPOINT → ACCEPT / ESCALATE</span>
     </div>
   </div>
 </template>

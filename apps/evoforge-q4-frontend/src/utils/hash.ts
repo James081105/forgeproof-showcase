@@ -24,13 +24,13 @@ export function shortTime(iso: string | null | undefined): string {
 export function stateRealityLabel(reality: string): string {
   switch (reality) {
     case 'real':
-      return 'real'
+      return '已实现'
     case 'partial':
-      return 'partial'
+      return '部分实现'
     case 'not-implemented':
-      return 'not yet'
+      return '尚未实现'
     case 'blocked':
-      return 'blocked'
+      return '已阻断'
     default:
       return reality
   }
