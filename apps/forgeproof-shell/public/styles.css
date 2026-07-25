@@ -271,6 +271,11 @@ textarea[aria-invalid="true"] {
   margin: -10px 0 0;
   color: var(--danger);
   font-size: 13px;
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 .primary-button,
@@ -295,6 +300,12 @@ textarea[aria-invalid="true"] {
   background: var(--teal);
 }
 
+.primary-button:disabled,
+.secondary-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
 .secondary-button {
   border: 1px solid var(--line-strong);
   background: var(--paper);
@@ -305,6 +316,12 @@ textarea[aria-invalid="true"] {
 .secondary-button:hover {
   border-color: var(--teal);
   color: var(--teal-dark);
+}
+
+.compact-button {
+  min-height: 36px;
+  flex: 0 0 auto;
+  padding: 0 12px;
 }
 
 .health-line {
@@ -341,6 +358,16 @@ textarea[aria-invalid="true"] {
 
 .notice strong {
   color: #3d310f;
+}
+
+.notice.is-error {
+  border-color: #d49a9c;
+  background: var(--danger-wash);
+  color: #702d30;
+}
+
+.notice.is-error strong {
+  color: #702d30;
 }
 
 .status-strip {
@@ -503,6 +530,10 @@ textarea[aria-invalid="true"] {
   margin-top: 20px;
 }
 
+.result-timeline {
+  margin-top: 0;
+}
+
 .timeline-card,
 .claim,
 .metric,
@@ -572,6 +603,14 @@ textarea[aria-invalid="true"] {
   border: 1px dashed var(--line-strong);
   background: #f7f8f7;
   text-align: center;
+}
+
+.compact-empty {
+  min-height: 150px;
+}
+
+.loading-panel {
+  min-height: 420px;
 }
 
 .terminal-panel {

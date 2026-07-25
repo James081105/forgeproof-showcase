@@ -1,33 +1,33 @@
 const MODE = "OFFLINE_FIXTURE";
-const DEFAULT_RUN_ID = "run_fixture_shell_01";
+const FIXED_RUN_ID = "run_fixture_01";
 const DEFAULT_SLUG = "fixture-proof-shell";
+const REQUEST_TIMEOUT_MS = 5000;
 const STATES = [
-  "PREFLIGHT",
-  "INGEST",
-  "DECOMPOSE",
-  "BUILD",
-  "RENDER",
-  "VERIFY",
-  "TRIAGE",
-  "REPAIR",
-  "REGRESSION",
-  "CHECKPOINT",
-  "ACCEPT",
-  "ESCALATE",
+  "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
+  "TRIAGE", "REPAIR", "REGRESSION", "CHECKPOINT", "ACCEPT", "ESCALATE",
 ];
 
-const fixture = Object.freeze({
-  mode: MODE,
-  runId: DEFAULT_RUN_ID,
-  slug: DEFAULT_SLUG,
+const fixedFixture = Object.freeze({
+  runId: FIXED_RUN_ID,
   requirement: "做一个支持城市筛选和收藏的青年活动页",
   style: "明亮克制，像会长期使用的创造工具",
-  sourceRevision: "a47168bf074e48964b9cf95065661c1385c4d5b4",
-  completionRevision: null,
-  bppRevision: "8e83fa9dda72b5a509b39457155eac45da4cebcb",
 });
 
 const app = document.querySelector("#app");
+let renderGeneration = 0;
+
+class ApiRequestError extends Error {
+  constructor(code, status = 0) {
+    super(code);
+    this.name = "ApiRequestError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function escapeHtml(value) {
   return String(value)
@@ -38,13 +38,26 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-function safeSegment(value, fallback) {
+function safeText(value, fallback = "未返回", maxLength = 160) {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim();
+  if (!normalized) return fallback;
+  return Array.from(normalized).slice(0, maxLength).join("");
+}
+
+function safeRunId(value, fallback = null) {
+  if (typeof value !== "string") return fallback;
+  let normalized;
   try {
-    const normalized = decodeURIComponent(value || "").trim();
-    return /^[a-zA-Z0-9_-]{1,80}$/.test(normalized) ? normalized : fallback;
+    normalized = decodeURIComponent(value).trim();
   } catch {
     return fallback;
   }
+  return /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/u.test(normalized) ? normalized : fallback;
+}
+
+function encodeRunId(runId) {
+  return encodeURIComponent(runId);
 }
 
 function codePointLength(value) {
@@ -52,66 +65,197 @@ function codePointLength(value) {
 }
 
 function getActiveRunId() {
-  return safeSegment(sessionStorage.getItem("forgeproof.fixture.runId"), DEFAULT_RUN_ID);
+  return safeRunId(sessionStorage.getItem("forgeproof.runId"), FIXED_RUN_ID);
 }
 
-function rememberRun(requirement, style) {
-  sessionStorage.setItem("forgeproof.fixture.runId", DEFAULT_RUN_ID);
-  sessionStorage.setItem("forgeproof.fixture.requirement", requirement);
-  sessionStorage.setItem("forgeproof.fixture.style", style);
-  return DEFAULT_RUN_ID;
+function rememberRun(runId, requirement, style, origin) {
+  sessionStorage.setItem("forgeproof.runId", runId);
+  sessionStorage.setItem("forgeproof.requirement", requirement);
+  sessionStorage.setItem("forgeproof.style", style);
+  sessionStorage.setItem("forgeproof.runOrigin", origin);
 }
 
-function getRequirement() {
-  return sessionStorage.getItem("forgeproof.fixture.requirement") || fixture.requirement;
+function clearRunSession() {
+  sessionStorage.removeItem("forgeproof.runId");
+  sessionStorage.removeItem("forgeproof.requirement");
+  sessionStorage.removeItem("forgeproof.style");
+  sessionStorage.removeItem("forgeproof.runOrigin");
 }
 
-function getStyle() {
-  return sessionStorage.getItem("forgeproof.fixture.style") || fixture.style;
+function requestErrorCode(error) {
+  return error instanceof ApiRequestError ? error.code : "NETWORK_UNAVAILABLE";
+}
+
+function friendlyError(scope, error) {
+  const code = requestErrorCode(error);
+  const known = {
+    INPUT_INVALID: "服务端拒绝了输入，请检查需求卡与风格描述。",
+    RUN_ALREADY_ACTIVE: "已有 Run 正在执行，本次没有创建新的 Run。",
+    EVO_UNAVAILABLE: "运行源当前不可用，本次没有创建 Run。",
+    RUN_NOT_FOUND: "服务端没有找到这个 Run。",
+    PROOF_NOT_FOUND: "服务端尚未形成该 Run 的 Proof。",
+    MANIFEST_INVALID: "Manifest 或 Proof 未通过服务端校验，页面已停止展示结论。",
+    DEMO_RESET_DISABLED: "当前环境没有启用 Demo reset。",
+    DEMO_RESET_FAILED: "Demo reset 健康检查失败，本地状态未清理。",
+    FORBIDDEN: "当前会话没有 Demo reset 权限，本地状态未清理。",
+    TIMEOUT: "服务端响应超时。",
+    RESPONSE_INVALID: "服务端返回了无法验证的响应。",
+    MODE_MISMATCH: "响应不是 OFFLINE_FIXTURE，Phase A 页面已拒绝加载。",
+    NETWORK_UNAVAILABLE: "服务端连接失败。",
+  };
+  const prefix = scope === "create"
+    ? "创建失败，本次没有生成 run_id。"
+    : scope === "reset"
+      ? "重置失败。"
+      : "读取失败，页面没有使用本地数据冒充服务端结果。";
+  return { code, message: `${prefix}${known[code] ? ` ${known[code]}` : " 请稍后重试。"}` };
+}
+
+async function apiJson(path, init = {}) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(path, {
+      ...init,
+      headers: { Accept: "application/json", ...(init.headers || {}) },
+      signal: controller.signal,
+    });
+    let envelope;
+    try {
+      envelope = await response.json();
+    } catch {
+      throw new ApiRequestError("RESPONSE_INVALID", response.status);
+    }
+    if (!response.ok) {
+      const code = isRecord(envelope?.error)
+        ? safeText(envelope.error.code, "REQUEST_FAILED", 64)
+        : "REQUEST_FAILED";
+      throw new ApiRequestError(code, response.status);
+    }
+    if (!isRecord(envelope) || !("data" in envelope)) {
+      throw new ApiRequestError("RESPONSE_INVALID", response.status);
+    }
+    return envelope.data;
+  } catch (error) {
+    if (error instanceof ApiRequestError) throw error;
+    if (error?.name === "AbortError") throw new ApiRequestError("TIMEOUT");
+    throw new ApiRequestError("NETWORK_UNAVAILABLE");
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+function normalizeOfflineRun(data, expectedRunId = null) {
+  if (!isRecord(data)) throw new ApiRequestError("RESPONSE_INVALID");
+  const runId = safeRunId(data.runId);
+  if (!runId || (expectedRunId && runId !== expectedRunId)) {
+    throw new ApiRequestError("RESPONSE_INVALID");
+  }
+  if (data.mode !== MODE) throw new ApiRequestError("MODE_MISMATCH");
+  const round = Number.isSafeInteger(data.round) && data.round >= 0 ? data.round : 0;
+  return {
+    runId,
+    mode: MODE,
+    status: safeText(data.status, "UNKNOWN", 64),
+    terminalStatus: data.terminalStatus == null ? null : safeText(data.terminalStatus, "UNKNOWN", 64),
+    round,
+    timing: isRecord(data.timing) ? data.timing : null,
+    cost: isRecord(data.cost) ? data.cost : null,
+    findings: Array.isArray(data.findings) ? data.findings.filter(isRecord) : [],
+  };
+}
+
+function normalizeOfflineResult(data, expectedRunId) {
+  if (!isRecord(data)) throw new ApiRequestError("RESPONSE_INVALID");
+  const run = normalizeOfflineRun(data.run, expectedRunId);
+  if (!isRecord(data.proof) || data.proof.sourceMode !== MODE || data.proof.runId !== expectedRunId) {
+    const mismatch = isRecord(data.proof) && data.proof.sourceMode && data.proof.sourceMode !== MODE;
+    throw new ApiRequestError(mismatch ? "MODE_MISMATCH" : "RESPONSE_INVALID");
+  }
+
+  const metrics = {};
+  if (isRecord(data.proof.metrics)) {
+    for (const [key, value] of Object.entries(data.proof.metrics)) {
+      if (/^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(key) && typeof value === "number" && Number.isFinite(value)) {
+        metrics[key] = key === "finalGatePassed" ? 0 : value;
+      }
+    }
+  }
+
+  const claims = (Array.isArray(data.proof.claims) ? data.proof.claims : [])
+    .filter(isRecord)
+    .map((claim) => ({
+      claimKey: safeText(claim.claimKey, "unknown_claim", 80),
+      status: "INCOMPLETE",
+      ruleVersion: safeText(claim.ruleVersion, "未返回", 32),
+      evidenceRefs: Array.isArray(claim.evidenceRefs)
+        ? claim.evidenceRefs
+            .filter((value) => typeof value === "string")
+            .slice(0, 24)
+            .map((value) => safeText(value, "", 100))
+        : [],
+    }));
+
+  return {
+    run,
+    finalArtifact: isRecord(data.finalArtifact) ? data.finalArtifact : null,
+    rounds: Array.isArray(data.rounds) ? data.rounds.filter(isRecord) : [],
+    repairs: Array.isArray(data.repairs) ? data.repairs.filter(isRecord) : [],
+    longRun: isRecord(data.longRun) ? data.longRun : null,
+    proof: {
+      runId: expectedRunId,
+      sourceMode: MODE,
+      manifestHash: /^[a-f0-9]{64}$/u.test(data.proof.manifestHash) ? data.proof.manifestHash : "未返回",
+      valid: data.proof.valid === true,
+      metrics,
+      claims,
+      validationErrors: Array.isArray(data.proof.validationErrors) ? data.proof.validationErrors.filter(isRecord) : [],
+    },
+    passport: null,
+  };
 }
 
 function routeFor(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return { name: "home" };
   if (path === "/demo") return { name: "demo" };
-
-  const resultMatch = path.match(/^\/runs\/([^/]+)\/result$/);
+  const resultMatch = path.match(/^\/runs\/([^/]+)\/result$/u);
   if (resultMatch) {
-    return { name: "result", runId: safeSegment(resultMatch[1], DEFAULT_RUN_ID) };
+    const runId = safeRunId(resultMatch[1]);
+    return runId ? { name: "result", runId } : { name: "not-found" };
   }
-
-  const runMatch = path.match(/^\/runs\/([^/]+)$/);
+  const runMatch = path.match(/^\/runs\/([^/]+)$/u);
   if (runMatch) {
-    return { name: "run", runId: safeSegment(runMatch[1], DEFAULT_RUN_ID) };
+    const runId = safeRunId(runMatch[1]);
+    return runId ? { name: "run", runId } : { name: "not-found" };
   }
-
-  const publicMatch = path.match(/^\/p\/([^/]+)$/);
-  if (publicMatch) {
-    return { name: "public", slug: safeSegment(publicMatch[1], DEFAULT_SLUG) };
-  }
-
+  const publicMatch = path.match(/^\/p\/([^/]+)$/u);
+  if (publicMatch) return { name: "public", slug: safeRunId(publicMatch[1], DEFAULT_SLUG) };
   return { name: "not-found" };
 }
 
 function header(context = "Phase A 集成基础版") {
-  return `
-    <header class="topbar">
-      <a class="brand" href="/" data-link aria-label="ForgeProof 首页">
-        <span class="brand-mark" aria-hidden="true">FP</span>
-        <span>ForgeProof</span>
-      </a>
-      <span class="phase-label">${escapeHtml(context)}</span>
-    </header>
-  `;
+  return `<header class="topbar">
+    <a class="brand" href="/" data-link aria-label="ForgeProof 首页">
+      <span class="brand-mark" aria-hidden="true">FP</span><span>ForgeProof</span>
+    </a>
+    <span class="phase-label">${escapeHtml(context)}</span>
+  </header>`;
 }
 
-function truthNotice(message = "当前仅有离线结构样例；真实完成 SHA、模型运行和比赛 Gate 尚未取得。") {
-  return `
-    <div class="notice" data-source-notice>
-      <span><strong>事实边界：</strong>${escapeHtml(message)}</span>
-      <span class="mono" data-api-state>本地 Fixture · 待同步</span>
-    </div>
-  `;
+function truthNotice(message, sourceState = "Gateway 状态待读取") {
+  return `<div class="notice" data-source-notice>
+    <span><strong>事实边界：</strong>${escapeHtml(message)}</span>
+    <span class="mono">${escapeHtml(sourceState)}</span>
+  </div>`;
+}
+
+function errorNotice(scope, error, retryId = "") {
+  const detail = friendlyError(scope, error);
+  return `<div class="notice is-error" role="alert">
+    <span><strong>${escapeHtml(detail.message)}</strong><br /><span class="mono">${escapeHtml(detail.code)}</span></span>
+    ${retryId ? `<button class="secondary-button compact-button" id="${retryId}" type="button">重试</button>` : ""}
+  </div>`;
 }
 
 function shell(content, context) {
@@ -119,355 +263,379 @@ function shell(content, context) {
 }
 
 function renderHome() {
-  app.innerHTML = shell(
-    `<main class="page">
-      <div class="home-grid">
-        <section class="hero-copy" aria-labelledby="home-title">
-          <p class="eyebrow">验真进化场 · Phase A</p>
-          <h1 id="home-title">ForgeProof</h1>
-          <p class="lede">提交一张需求卡和一句风格描述。系统的目标是写、画、验、修，并把过程投影为同一份可核查结果。</p>
-
-          <form class="request-form" id="request-form" novalidate>
-            <div class="field">
-              <div class="field-row">
-                <label for="requirement">需求卡</label>
-                <span class="char-count" id="requirement-count">0 / 100</span>
-              </div>
-              <textarea id="requirement" name="requirement" placeholder="不超过 100 字" required aria-describedby="requirement-help requirement-error"></textarea>
-              <span class="field-help" id="requirement-help">创建前按 Unicode 字符计数，超限时不会生成 Run。</span>
-            </div>
-
-            <div class="field">
-              <label for="style">风格描述</label>
-              <input id="style" name="style" type="text" placeholder="例如：清晰、克制、适合长期使用" required />
-            </div>
-
-            <p class="form-error" id="requirement-error" role="alert"></p>
-            <button class="primary-button" type="submit">开始进化</button>
-            <div class="health-line" aria-label="服务状态">
-              <span class="health-dot" aria-hidden="true"></span>
-              <span data-api-state>本地 Fixture 可用 · Live Source 待接入</span>
-            </div>
-          </form>
-        </section>
-
-        <aside aria-label="证据链结构示意">
-          <img class="proof-visual" src="/assets/proof-grid.svg" alt="需求、构建、验证、修复和 Proof 相连的 OFFLINE_FIXTURE 结构图" />
-        </aside>
-      </div>
-    </main>`,
-  );
+  app.innerHTML = shell(`<main class="page">
+    <div class="home-grid">
+      <section class="hero-copy" aria-labelledby="home-title">
+        <p class="eyebrow">验真进化场 · Phase A</p>
+        <h1 id="home-title">ForgeProof</h1>
+        <p class="lede">提交一张需求卡和一句风格描述。服务端创建唯一 Run，构建过程与 Proof 始终使用同一个 run_id。</p>
+        <form class="request-form" id="request-form" novalidate>
+          <div class="field">
+            <div class="field-row"><label for="requirement">需求卡</label><span class="char-count" id="requirement-count">0 / 100</span></div>
+            <textarea id="requirement" name="requirement" placeholder="不超过 100 字" required aria-describedby="requirement-help requirement-error"></textarea>
+            <span class="field-help" id="requirement-help">创建前按 Unicode 字符计数，超限时不会请求服务端。</span>
+          </div>
+          <div class="field">
+            <label for="style">风格描述</label>
+            <input id="style" name="style" type="text" placeholder="例如：清晰、克制、适合长期使用" required />
+          </div>
+          <div class="form-error" id="requirement-error" role="alert"></div>
+          <button class="primary-button" id="create-run" type="submit">开始进化</button>
+          <button class="secondary-button fallback-action" id="open-fixed-fixture" type="button" hidden>打开固定离线样本</button>
+          <div class="health-line" aria-label="服务状态"><span class="health-dot" aria-hidden="true"></span><span id="create-state">提交后由 Gateway 创建唯一 run_id</span></div>
+        </form>
+      </section>
+      <aside aria-label="证据链结构示意"><img class="proof-visual" src="/assets/proof-grid.svg" alt="需求、构建、验证、修复和 Proof 相连的 OFFLINE_FIXTURE 结构图" /></aside>
+    </div>
+  </main>`);
 
   const form = document.querySelector("#request-form");
   const requirement = document.querySelector("#requirement");
   const count = document.querySelector("#requirement-count");
   const error = document.querySelector("#requirement-error");
+  const createButton = document.querySelector("#create-run");
+  const fixedButton = document.querySelector("#open-fixed-fixture");
+  const createState = document.querySelector("#create-state");
 
-  const updateCount = () => {
+  requirement.addEventListener("input", () => {
     const length = codePointLength(requirement.value);
     count.textContent = `${length} / 100`;
     requirement.setAttribute("aria-invalid", length > 100 ? "true" : "false");
     if (length <= 100) error.textContent = "";
-  };
-
-  requirement.addEventListener("input", updateCount);
-  form.addEventListener("submit", (event) => {
+  });
+  fixedButton.addEventListener("click", () => {
+    rememberRun(fixedFixture.runId, fixedFixture.requirement, fixedFixture.style, "FIXED_OFFLINE_SAMPLE");
+    navigate(`/runs/${encodeRunId(fixedFixture.runId)}`);
+  });
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const requirementValue = requirement.value.trim();
     const styleValue = form.elements.style.value.trim();
-    const length = codePointLength(requirementValue);
-
+    const requirementLength = codePointLength(requirementValue);
+    const styleLength = codePointLength(styleValue);
+    fixedButton.hidden = true;
+    error.textContent = "";
     if (!requirementValue || !styleValue) {
       error.textContent = "请完整填写需求卡和风格描述。";
       return;
     }
-
-    if (length > 100) {
+    if (requirementLength > 100) {
       requirement.setAttribute("aria-invalid", "true");
-      error.textContent = `需求卡当前为 ${length} 字，需缩减到 100 字以内。`;
+      error.textContent = `需求卡当前为 ${requirementLength} 字，需缩减到 100 字以内。`;
       requirement.focus();
       return;
     }
-
-    const runId = rememberRun(requirementValue, styleValue);
-    navigate(`/runs/${runId}`);
+    if (styleLength > 200) {
+      error.textContent = "风格描述需缩减到 200 字以内。";
+      return;
+    }
+    createButton.disabled = true;
+    createButton.textContent = "正在创建…";
+    createState.textContent = "正在请求 POST /api/forgeproof/runs";
+    try {
+      const data = await apiJson("/api/forgeproof/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requirementText: requirementValue, styleText: styleValue }),
+      });
+      const created = normalizeOfflineRun({ ...data, round: 0, terminalStatus: null });
+      rememberRun(created.runId, requirementValue, styleValue, "SERVER_CREATED");
+      navigate(`/runs/${encodeRunId(created.runId)}`);
+    } catch (requestError) {
+      const detail = friendlyError("create", requestError);
+      error.textContent = `${detail.message} [${detail.code}]`;
+      createState.textContent = "Gateway 创建未完成";
+      fixedButton.hidden = false;
+    } finally {
+      createButton.disabled = false;
+      createButton.textContent = "开始进化";
+    }
   });
-
-  probeApi("/");
 }
 
-function statusStrip(runId) {
+function statusStrip(runId, run = null) {
   const cells = [
     ["run_id", runId],
-    ["round", "结构槽位 0 / 3"],
-    ["elapsed", "未采集"],
-    ["cost", "未采集"],
-    ["mode", MODE],
+    ["status", run ? `${run.status} · Fixture` : "读取中"],
+    ["round", run ? String(run.round) : "读取中"],
+    ["terminal", run?.terminalStatus ? `${run.terminalStatus} · Fixture` : "未返回"],
+    ["mode", run?.mode || MODE],
   ];
-
-  return `<div class="status-strip" aria-label="运行状态">${cells
-    .map(
-      ([key, value]) => `<div class="status-cell"><span class="status-key">${escapeHtml(key)}</span><span class="status-value">${escapeHtml(value)}</span></div>`,
-    )
-    .join("")}</div>`;
+  return `<div class="status-strip" aria-label="运行状态">${cells.map(([key, value]) =>
+    `<div class="status-cell"><span class="status-key">${escapeHtml(key)}</span><span class="status-value">${escapeHtml(value)}</span></div>`).join("")}</div>`;
 }
 
-function stateTrack() {
-  return `<ol class="state-track" aria-label="目标控制器状态结构">${STATES.map(
-    (state, index) => `<li class="state-item ${index === 0 ? "is-preview" : ""}">
-      <span class="state-index">${String(index + 1).padStart(2, "0")}</span>
-      <span class="state-name">${state}</span>
-    </li>`,
-  ).join("")}</ol>`;
+function stateTrack(currentState = null) {
+  return `<ol class="state-track" aria-label="目标控制器状态结构">${STATES.map((state, index) =>
+    `<li class="state-item ${state === currentState ? "is-preview" : ""}"><span class="state-index">${String(index + 1).padStart(2, "0")}</span><span class="state-name">${state}</span></li>`).join("")}</ol>`;
 }
 
-function roundTimeline() {
-  return `<div class="timeline" aria-label="Fixture 轮次结构">
-    ${[1, 2, 3]
-      .map(
-        (round) => `<article class="timeline-card">
-          <h3>Round ${round} · 结构槽位</h3>
-          <ul class="slot-list">
-            <li><span>Screenshot</span><span class="slot-state">待真实 Run</span></li>
-            <li><span>Asset</span><span class="slot-state">待真实 Run</span></li>
-            <li><span>Verify</span><span class="slot-state">UNPROVEN</span></li>
-            <li><span>Repair</span><span class="slot-state">UNPROVEN</span></li>
-          </ul>
-        </article>`,
-      )
-      .join("")}
-  </div>`;
+function structureTimeline() {
+  return `<div class="timeline" aria-label="Fixture 轮次结构">${[1, 2, 3].map((round) =>
+    `<article class="timeline-card"><h3>Round ${round} · 结构槽位</h3><ul class="slot-list">
+      <li><span>Screenshot</span><span class="slot-state">待服务端结果</span></li>
+      <li><span>Asset</span><span class="slot-state">待服务端结果</span></li>
+      <li><span>Verify</span><span class="slot-state">INCOMPLETE</span></li>
+      <li><span>Repair</span><span class="slot-state">INCOMPLETE</span></li>
+    </ul></article>`).join("")}</div>`;
 }
 
-function renderRun(runId) {
-  app.innerHTML = shell(
-    `<main class="page">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">Run workspace</p>
-          <h1>运行结构</h1>
-        </div>
-        <div class="page-actions">
-          <a class="secondary-button" href="/runs/${escapeHtml(runId)}/result" data-link>查看统一结果</a>
-        </div>
-      </div>
-      ${truthNotice()}
-      ${statusStrip(runId)}
-
-      <div class="run-layout">
-        <section class="surface" aria-labelledby="preview-title">
-          <div class="surface-header">
-            <h2 id="preview-title">当前成品</h2>
-            <span class="tag">未执行</span>
-          </div>
-          <div class="preview-stage">
-            <div class="preview-empty">
-              <img src="/assets/proof-grid.svg" alt="ForgeProof 离线证据链结构示意" />
-              <h2>等待 LiveEvoRunSource</h2>
-              <p class="empty-copy">当前显示客户端布局和投影槽位。未调用模型、未渲染成品、未产生截图。</p>
-            </div>
-          </div>
-        </section>
-
-        <aside class="surface" aria-labelledby="states-title">
-          <div class="surface-header">
-            <h2 id="states-title">12 状态目标结构</h2>
-            <span class="tag">UNPROVEN</span>
-          </div>
-          ${stateTrack()}
-        </aside>
-      </div>
-
-      ${roundTimeline()}
-      <p class="quiet">高亮仅表示结构入口，不代表状态已访问。原始日志将在真实事件源接入后按需展开。</p>
-    </main>`,
-    `Run · ${runId}`,
-  );
-  probeApi(`/runs/${runId}`);
-}
-
-const claims = [
-  ["autonomous_loop", "三轮与轮间零人工事件尚无真实证据。"],
-  ["multimodal_asset_repair", "截图多模态 Finding 与素材 replacement edge 尚无真实证据。"],
-  ["interaction_code_repair", "Playwright trace、代码 diff 与回归尚无真实证据。"],
-  ["long_run_stability", "60 分钟日志、checkpoint 与成本账本尚无真实证据。"],
-];
-
-function claimsGrid() {
-  return `<div class="claims-grid">${claims
-    .map(
-      ([key, copy]) => `<article class="claim">
-        <div class="claim-top"><span class="claim-key">${key}</span><span class="tag">UNPROVEN</span></div>
-        <p>${copy}</p>
-        <span class="mono quiet">evidenceRefs: []</span>
-      </article>`,
-    )
-    .join("")}</div>`;
-}
-
-function resultSections(runId, readOnly = false) {
-  const requirement = escapeHtml(getRequirement());
-  const style = escapeHtml(getStyle());
-  return `
-    <div class="result-lead">
-      <section class="empty-panel" aria-labelledby="final-product-title">
-        <div>
-          <p class="eyebrow">Final product</p>
-          <h3 id="final-product-title">最终成品待真实 Run 生成</h3>
-          <p class="empty-copy">不会使用占位页面冒充可操作成品。</p>
-        </div>
+function paintRun(runId, state) {
+  const run = state.data || null;
+  const sourceState = state.phase === "loaded" ? `Gateway · ${MODE}` : state.phase === "error" ? "Gateway 读取失败" : "Gateway 读取中";
+  const currentState = run && STATES.includes(run.status) ? run.status : null;
+  app.innerHTML = shell(`<main class="page">
+    <div class="page-heading">
+      <div><p class="eyebrow">Run workspace</p><h1>运行结构</h1></div>
+      <div class="page-actions"><a class="secondary-button" href="/runs/${escapeHtml(encodeRunId(runId))}/result" data-link>查看统一结果</a></div>
+    </div>
+    ${truthNotice("状态、轮次和模式只从 Run API 读取；页面不通过计时器或动画模拟进度。", sourceState)}
+    ${state.phase === "error" ? errorNotice("read", state.error, "retry-run") : ""}
+    ${statusStrip(runId, run)}
+    <div class="run-layout">
+      <section class="surface" aria-labelledby="preview-title">
+        <div class="surface-header"><h2 id="preview-title">当前成品</h2><span class="tag">${state.phase === "loaded" ? "FIXTURE DATA" : "待读取"}</span></div>
+        <div class="preview-stage"><div class="preview-empty">
+          <img src="/assets/proof-grid.svg" alt="ForgeProof 离线证据链结构示意" />
+          <h2>${state.phase === "loaded" ? `服务端状态：${escapeHtml(run.status)}` : state.phase === "error" ? "服务端 Run 不可用" : "正在读取服务端 Run"}</h2>
+          <p class="empty-copy">${state.phase === "loaded" ? `Round ${run.round}；公开 Finding ${run.findings.length} 项。该数据仍是 OFFLINE_FIXTURE。` : "未接收服务端响应前不显示运行事实。"}</p>
+        </div></div>
       </section>
-      <aside class="terminal-panel">
-        <span class="terminal-state">UNPROVEN</span>
-        <div>
-          <p class="eyebrow">Proof status</p>
-          <strong>未形成发布态结论</strong>
-        </div>
-        <p class="quiet">completionRevision 为 null；BPP Snapshot 待同步。</p>
-        ${readOnly ? "" : `<a href="/p/${fixture.slug}" data-link>打开只读外部验证投影</a>`}
+      <aside class="surface" aria-labelledby="states-title">
+        <div class="surface-header"><h2 id="states-title">12 状态目标结构</h2><span class="tag">OFFLINE_FIXTURE</span></div>
+        ${stateTrack(currentState)}
       </aside>
     </div>
-
-    <section class="section-block">
-      <div class="section-header"><h2>需求与版本</h2><span class="tag">FROZEN FIXTURE INPUT</span></div>
-      <div class="section-content">
-        <dl class="detail-grid">
-          <div class="detail-row"><dt>需求卡</dt><dd>${requirement}</dd></div>
-          <div class="detail-row"><dt>风格</dt><dd>${style}</dd></div>
-          <div class="detail-row"><dt>run_id</dt><dd>${escapeHtml(runId)}</dd></div>
-          <div class="detail-row"><dt>EvoForge development</dt><dd>${fixture.sourceRevision}</dd></div>
-          <div class="detail-row"><dt>EvoForge completion</dt><dd>null · 待上游完成</dd></div>
-          <div class="detail-row"><dt>chain head</dt><dd>未生成</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header"><h2>三轮进化轨迹</h2><span class="tag">STRUCTURE ONLY</span></div>
-      <div class="section-content">${roundTimeline()}</div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header"><h2>素材重画</h2><span class="tag">UNPROVEN</span></div>
-      <div class="section-content comparison-grid">
-        <div class="comparison-slot"><div><strong>Before</strong><span class="quiet">未保存真实素材</span></div></div>
-        <div class="comparison-slot"><div><strong>After</strong><span class="quiet">未保存 replacement edge</span></div></div>
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header"><h2>交互修复与回归</h2><span class="tag">UNPROVEN</span></div>
-      <div class="section-content metrics-grid">
-        <article class="metric"><span class="eyebrow">Playwright trace</span><span class="metric-value">未采集</span><p>失败步骤与当前 build hash 待真实运行。</p></article>
-        <article class="metric"><span class="eyebrow">Code repair</span><span class="metric-value">未采集</span><p>代码 diff、新 build hash 与回归 verdict 待真实运行。</p></article>
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header"><h2>长程运行</h2><span class="tag">UNPROVEN</span></div>
-      <div class="section-content metrics-grid">
-        <article class="metric"><span class="eyebrow">Wall clock</span><span class="metric-value">未采集</span><p>没有 60 分钟真实运行日志或加速回放。</p></article>
-        <article class="metric"><span class="eyebrow">Checkpoint / cost</span><span class="metric-value">未采集</span><p>没有原始时间、成本或恢复事件。</p></article>
-      </div>
-    </section>
-
-    <section class="section-block">
-      <div class="section-header"><h2>核心 Claims</h2><span class="tag">0 RELEASE CLAIMS</span></div>
-      <div class="section-content">${claimsGrid()}</div>
-    </section>
-  `;
+    ${structureTimeline()}
+    <p class="quiet">高亮仅对应服务端返回的 Fixture status，不代表真实模型运行；当前未连接 SSE，也不伪造中间进度。</p>
+  </main>`, `Run · ${runId}`);
+  document.querySelector("#retry-run")?.addEventListener("click", () => beginRunLoad(runId));
 }
 
-function renderResult(runId) {
-  app.innerHTML = shell(
-    `<main class="page">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">Unified result</p>
-          <h1>同一份结果</h1>
-        </div>
-        <div class="page-actions">
-          <a class="secondary-button" href="/runs/${escapeHtml(runId)}" data-link>返回运行结构</a>
-        </div>
-      </div>
-      ${truthNotice("该页只证明 Phase A Shell 的信息结构；没有发布态 Claim、真实三轮或长跑证据。")}
-      <div class="section-stack">${resultSections(runId)}</div>
-    </main>`,
-    `Result · ${runId}`,
-  );
-  probeApi(`/runs/${runId}/result`);
+async function beginRunLoad(runId) {
+  const generation = ++renderGeneration;
+  paintRun(runId, { phase: "loading" });
+  try {
+    const data = await apiJson(`/api/forgeproof/runs/${encodeRunId(runId)}`);
+    const run = normalizeOfflineRun(data, runId);
+    if (generation === renderGeneration) paintRun(runId, { phase: "loaded", data: run });
+  } catch (error) {
+    if (generation === renderGeneration) paintRun(runId, { phase: "error", error });
+  }
 }
 
-function renderPublic(slug) {
-  const runId = getActiveRunId();
-  app.innerHTML = shell(
-    `<main class="page">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">Public verification</p>
-          <h1>外部验证投影</h1>
-        </div>
-      </div>
-      ${truthNotice("这是只读 Fixture 投影，不是已发布 BPP Snapshot，也不代表评委复验已经发生。")}
-      <div class="readonly-bar"><span class="lock-mark" aria-hidden="true">RO</span><span>只读视图 · slug: <span class="mono">${escapeHtml(slug)}</span> · 不提供原 Run 修改能力</span></div>
-      <div class="section-stack">${resultSections(runId, true)}</div>
-    </main>`,
-    `Public proof · ${slug}`,
-  );
-  probeApi(`/p/${slug}`);
+function valueFromRecord(record, key, fallback = "未返回") {
+  if (!isRecord(record)) return fallback;
+  const value = record[key];
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return safeText(value, fallback, 120);
+}
+
+function shortHash(value) {
+  const text = safeText(value, "未返回", 80);
+  return /^[a-f0-9]{64}$/u.test(text) ? `${text.slice(0, 12)}…${text.slice(-8)}` : text;
+}
+
+function resultRoundTimeline(rounds) {
+  if (!rounds.length) return `<div class="empty-panel compact-empty"><div><strong>没有服务端 Round</strong><p class="empty-copy">Result API 返回了空数组。</p></div></div>`;
+  return `<div class="timeline result-timeline">${rounds.map((round, index) => {
+    const artifacts = Array.isArray(round.artifacts) ? round.artifacts.filter(isRecord) : [];
+    const findings = Array.isArray(round.findings) ? round.findings.filter(isRecord) : [];
+    const repairs = Array.isArray(round.repairs) ? round.repairs.filter(isRecord) : [];
+    const regressions = Array.isArray(round.regressions) ? round.regressions.filter(isRecord) : [];
+    const number = Number.isSafeInteger(round.round) ? round.round : index + 1;
+    return `<article class="timeline-card"><h3>Round ${escapeHtml(number)} · Fixture</h3><ul class="slot-list">
+      <li><span>Artifacts</span><span class="slot-state">${artifacts.length}</span></li>
+      <li><span>Findings</span><span class="slot-state">${findings.length}</span></li>
+      <li><span>Repairs</span><span class="slot-state">${repairs.length}</span></li>
+      <li><span>Regressions</span><span class="slot-state">${regressions.length}</span></li>
+    </ul></article>`;
+  }).join("")}</div>`;
+}
+
+function claimsGrid(claims) {
+  if (!claims.length) return `<div class="empty-panel compact-empty"><div><strong>没有 Claim</strong><p class="empty-copy">Fixture 不能由客户端补写 Claim。</p></div></div>`;
+  return `<div class="claims-grid">${claims.map((claim) => `<article class="claim">
+    <div class="claim-top"><span class="claim-key">${escapeHtml(claim.claimKey)}</span><span class="tag">INCOMPLETE</span></div>
+    <p>Fixture Claim 固定失败关闭；服务端 evidenceRefs 共 ${claim.evidenceRefs.length} 项。</p>
+    <span class="mono quiet">ruleVersion: ${escapeHtml(claim.ruleVersion)}</span>
+  </article>`).join("")}</div>`;
+}
+
+function metricsGrid(metrics) {
+  const entries = Object.entries(metrics);
+  if (!entries.length) return `<div class="empty-panel compact-empty"><div><strong>没有 Proof Metrics</strong><p class="empty-copy">客户端不会生成替代数值。</p></div></div>`;
+  return `<div class="metrics-grid">${entries.map(([key, value]) => `<article class="metric">
+    <span class="eyebrow">${escapeHtml(key)}</span><span class="metric-value">${escapeHtml(value)}</span>
+    <p>${key === "finalGatePassed" ? "OFFLINE_FIXTURE 强制为 0。" : "来自服务端 Proof 的 Fixture 指标。"}</p>
+  </article>`).join("")}</div>`;
+}
+
+function findReplacement(result) {
+  for (const round of result.rounds) {
+    const artifacts = Array.isArray(round.artifacts) ? round.artifacts.filter(isRecord) : [];
+    const replacement = artifacts.find((artifact) => typeof artifact.replacesArtifactId === "string");
+    if (replacement) return {
+      oldId: safeText(replacement.replacesArtifactId),
+      newId: safeText(replacement.artifactId),
+      newHash: shortHash(replacement.sha256),
+    };
+  }
+  return null;
+}
+
+function resultSections(result, readOnly = false) {
+  const run = result.run;
+  const artifact = result.finalArtifact;
+  const replacement = findReplacement(result);
+  const longRun = result.longRun;
+  const cost = isRecord(longRun?.cost) ? longRun.cost : null;
+  const checkpoints = Array.isArray(longRun?.checkpoints) ? longRun.checkpoints.length : 0;
+  const finalArtifactId = artifact ? safeText(artifact.artifactId) : "未返回";
+  const finalArtifactHash = artifact ? shortHash(artifact.sha256) : "未返回";
+  const regressionCount = result.rounds.reduce((total, round) =>
+    total + (Array.isArray(round.regressions) ? round.regressions.length : 0), 0);
+  return `<div class="result-lead">
+    <section class="empty-panel" aria-labelledby="final-product-title"><div>
+      <p class="eyebrow">Final artifact · Fixture</p><h3 id="final-product-title">${escapeHtml(finalArtifactId)}</h3>
+      <p class="empty-copy">${artifact ? `kind: ${escapeHtml(safeText(artifact.kind))} · sha256: ${escapeHtml(finalArtifactHash)}` : "Result API 未返回 finalArtifact；客户端未创建占位成品。"}</p>
+    </div></section>
+    <aside class="terminal-panel">
+      <span class="terminal-state">INCOMPLETE</span>
+      <div><p class="eyebrow">Server fixture status</p><strong>${escapeHtml(run.status)} · Fixture</strong></div>
+      <p class="quiet">Proof schema valid: ${result.proof.valid ? "true" : "false"}；passport 固定为 null，不发布 Fixture。</p>
+      ${readOnly ? "" : `<a href="/p/${DEFAULT_SLUG}" data-link>打开只读外部验证投影</a>`}
+    </aside>
+  </div>
+  <section class="section-block">
+    <div class="section-header"><h2>Manifest / 版本投影</h2><span class="tag">SERVER FIXTURE</span></div>
+    <div class="section-content"><dl class="detail-grid">
+      <div class="detail-row"><dt>run_id</dt><dd>${escapeHtml(run.runId)}</dd></div>
+      <div class="detail-row"><dt>mode</dt><dd>${MODE}</dd></div>
+      <div class="detail-row"><dt>terminal</dt><dd>${escapeHtml(run.terminalStatus || "未返回")}</dd></div>
+      <div class="detail-row"><dt>manifest hash</dt><dd>${escapeHtml(shortHash(result.proof.manifestHash))}</dd></div>
+      <div class="detail-row"><dt>rounds</dt><dd>${result.rounds.length}</dd></div>
+      <div class="detail-row"><dt>passport</dt><dd>null · Fixture 不发布</dd></div>
+    </dl></div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>Round 轨迹</h2><span class="tag">OFFLINE_FIXTURE</span></div>
+    <div class="section-content">${resultRoundTimeline(result.rounds)}</div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>素材 replacement edge</h2><span class="tag">INCOMPLETE CLAIM</span></div>
+    <div class="section-content comparison-grid">
+      <div class="comparison-slot"><div><strong>Before</strong><span class="quiet">${escapeHtml(replacement?.oldId || "服务端未返回 replacement edge")}</span></div></div>
+      <div class="comparison-slot"><div><strong>After</strong><span class="quiet">${escapeHtml(replacement ? `${replacement.newId} · ${replacement.newHash}` : "不补写新素材")}</span></div></div>
+    </div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>修复与回归</h2><span class="tag">FIXTURE COUNTS</span></div>
+    <div class="section-content metrics-grid">
+      <article class="metric"><span class="eyebrow">Repairs</span><span class="metric-value">${result.repairs.length}</span><p>来自 Result API，不提升为真实修复证据。</p></article>
+      <article class="metric"><span class="eyebrow">Regressions</span><span class="metric-value">${regressionCount}</span><p>Fixture verdict 不提升比赛 Gate。</p></article>
+    </div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>长程结构数据</h2><span class="tag">OFFLINE_FIXTURE</span></div>
+    <div class="section-content metrics-grid">
+      <article class="metric"><span class="eyebrow">Unattended minutes</span><span class="metric-value">${escapeHtml(valueFromRecord(longRun, "unattendedMinutes"))}</span><p>服务端 Fixture 数值，不是 60 分钟真实运行证据。</p></article>
+      <article class="metric"><span class="eyebrow">Human events</span><span class="metric-value">${escapeHtml(valueFromRecord(longRun, "humanEventsBetweenRounds"))}</span><p>仅表示 Fixture Manifest 字段。</p></article>
+      <article class="metric"><span class="eyebrow">Checkpoints</span><span class="metric-value">${checkpoints}</span><p>服务端 Result 中的结构记录数量。</p></article>
+      <article class="metric"><span class="eyebrow">Cost</span><span class="metric-value">${escapeHtml(cost ? `${valueFromRecord(cost, "amount")} ${valueFromRecord(cost, "currency", "")}`.trim() : "未返回")}</span><p>仅展示服务端 Fixture 账本。</p></article>
+    </div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>Proof Metrics</h2><span class="tag">SERVER COMPUTED</span></div>
+    <div class="section-content">${metricsGrid(result.proof.metrics)}</div>
+  </section>
+  <section class="section-block">
+    <div class="section-header"><h2>Claims</h2><span class="tag">ALL INCOMPLETE</span></div>
+    <div class="section-content">${claimsGrid(result.proof.claims)}</div>
+  </section>`;
+}
+
+function paintResult(runId, state, readOnly = false, slug = DEFAULT_SLUG) {
+  const sourceState = state.phase === "loaded" ? `Gateway Result · ${MODE}` : state.phase === "error" ? "Gateway Result 读取失败" : "Gateway Result 读取中";
+  const context = readOnly ? `Public proof · ${slug}` : `Result · ${runId}`;
+  app.innerHTML = shell(`<main class="page">
+    <div class="page-heading">
+      <div><p class="eyebrow">${readOnly ? "Public verification" : "Unified result"}</p><h1>${readOnly ? "外部验证投影" : "同一份结果"}</h1></div>
+      ${readOnly ? "" : `<div class="page-actions"><a class="secondary-button" href="/runs/${escapeHtml(encodeRunId(runId))}" data-link>返回运行结构</a></div>`}
+    </div>
+    ${truthNotice(readOnly ? "这是服务端 Fixture Result 的只读投影，不是已发布 BPP Snapshot。" : "Manifest 投影、Proof Metrics 与 Claims 只从 Result API 读取；Fixture Claims 固定为 INCOMPLETE。", sourceState)}
+    ${readOnly ? `<div class="readonly-bar"><span class="lock-mark" aria-hidden="true">RO</span><span>只读视图 · slug: <span class="mono">${escapeHtml(slug)}</span> · 不提供原 Run 修改能力</span></div>` : ""}
+    ${state.phase === "error" ? errorNotice("read", state.error, "retry-result") : ""}
+    ${state.phase === "loaded" ? `<div class="section-stack">${resultSections(state.data, readOnly)}</div>` :
+      `<section class="empty-panel loading-panel"><div><p class="eyebrow">Result API</p><h3>${state.phase === "error" ? "结果不可用" : "正在读取服务端结果"}</h3><p class="empty-copy">客户端不会生成替代 Manifest、Metrics 或 Claims。</p></div></section>`}
+  </main>`, context);
+  document.querySelector("#retry-result")?.addEventListener("click", () => beginResultLoad(runId, readOnly, slug));
+}
+
+async function beginResultLoad(runId, readOnly = false, slug = DEFAULT_SLUG) {
+  const generation = ++renderGeneration;
+  paintResult(runId, { phase: "loading" }, readOnly, slug);
+  try {
+    const data = await apiJson(`/api/forgeproof/runs/${encodeRunId(runId)}/result`);
+    const result = normalizeOfflineResult(data, runId);
+    if (generation === renderGeneration) paintResult(runId, { phase: "loaded", data: result }, readOnly, slug);
+  } catch (error) {
+    if (generation === renderGeneration) paintResult(runId, { phase: "error", error }, readOnly, slug);
+  }
 }
 
 function renderDemo() {
-  app.innerHTML = shell(
-    `<main class="page page-narrow">
-      <div class="page-heading">
-        <div>
-          <p class="eyebrow">Demo control</p>
-          <h1>离线结构演示</h1>
-        </div>
-      </div>
-      ${truthNotice("Phase A Demo 只重置并展示 Fixture 投影；不会模拟模型耗时、三轮结果或 105 秒真实回放。")}
-      <div class="demo-grid">
-        <section class="surface" aria-labelledby="demo-flow-title">
-          <div class="surface-header"><h2 id="demo-flow-title">单一旅程</h2><span class="tag">OFFLINE_FIXTURE</span></div>
-          <ol class="demo-steps">
-            <li><strong>需求卡</strong><span>两个输入字段，共用一个 run_id</span></li>
-            <li><strong>运行结构</strong><span>12 状态与三轮证据槽位</span></li>
-            <li><strong>统一结果</strong><span>未证明项全部失败关闭</span></li>
-            <li><strong>外部投影</strong><span>同一结果的只读视图</span></li>
-          </ol>
-        </section>
-        <aside class="demo-control">
-          <div>
-            <p class="eyebrow">Reset</p>
-            <h2 class="section-title">清理浏览器 Fixture 状态</h2>
-          </div>
-          <p class="quiet">重置只影响当前浏览器会话，不创建运行证据或远端对象。</p>
-          <button class="primary-button" id="demo-reset" type="button">重置并打开演示</button>
-          <span class="quiet mono" id="reset-state" role="status">状态：待重置</span>
-        </aside>
-      </div>
-    </main>`,
-    "Demo · Fixture reset",
-  );
-
-  document.querySelector("#demo-reset").addEventListener("click", () => {
-    sessionStorage.removeItem("forgeproof.fixture.runId");
-    sessionStorage.removeItem("forgeproof.fixture.requirement");
-    sessionStorage.removeItem("forgeproof.fixture.style");
-    rememberRun(fixture.requirement, fixture.style);
-    document.querySelector("#reset-state").textContent = "状态：本地会话已重置";
-    showToast("OFFLINE_FIXTURE 已重置，正在打开同一 Run 旅程。");
-    window.setTimeout(() => navigate(`/runs/${DEFAULT_RUN_ID}`), 500);
+  app.innerHTML = shell(`<main class="page page-narrow">
+    <div class="page-heading"><div><p class="eyebrow">Demo control</p><h1>离线结构演示</h1></div></div>
+    ${truthNotice("Demo reset 只调用服务端空 body POST；成功前不会清除会话或跳转。", "Gateway reset 待执行")}
+    <div class="demo-grid">
+      <section class="surface" aria-labelledby="demo-flow-title">
+        <div class="surface-header"><h2 id="demo-flow-title">单一旅程</h2><span class="tag">OFFLINE_FIXTURE</span></div>
+        <ol class="demo-steps">
+          <li><strong>需求卡</strong><span>由 Gateway 创建唯一 run_id</span></li>
+          <li><strong>运行结构</strong><span>GET Run 读取状态与轮次</span></li>
+          <li><strong>统一结果</strong><span>GET Result 读取 Manifest / Proof</span></li>
+          <li><strong>外部投影</strong><span>同一结果的只读视图</span></li>
+        </ol>
+      </section>
+      <aside class="demo-control">
+        <div><p class="eyebrow">Reset</p><h2 class="section-title">重建服务端演示状态</h2></div>
+        <p class="quiet">请求不携带 body。服务端只有返回 healthy: true 后，页面才清理当前会话并回首页。</p>
+        <button class="primary-button" id="demo-reset" type="button">重置 Demo</button>
+        <span class="quiet mono" id="reset-state" role="status">状态：待重置</span>
+        <div class="form-error" id="reset-error" role="alert"></div>
+      </aside>
+    </div>
+  </main>`, "Demo · Fixture reset");
+  const button = document.querySelector("#demo-reset");
+  const state = document.querySelector("#reset-state");
+  const error = document.querySelector("#reset-error");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "正在重置…";
+    state.textContent = "状态：正在请求 Gateway";
+    error.textContent = "";
+    try {
+      const data = await apiJson("/api/forgeproof/demo/reset", { method: "POST" });
+      if (!isRecord(data) || data.healthy !== true || typeof data.resetId !== "string" || !data.resetId) {
+        throw new ApiRequestError("DEMO_RESET_FAILED");
+      }
+      clearRunSession();
+      showToast("服务端 Demo reset 已通过健康检查。");
+      navigate("/");
+    } catch (requestError) {
+      const detail = friendlyError("reset", requestError);
+      error.textContent = `${detail.message} [${detail.code}]`;
+      state.textContent = "状态：服务端未确认重置";
+    } finally {
+      button.disabled = false;
+      button.textContent = "重置 Demo";
+    }
   });
-  probeApi("/demo");
 }
 
 function renderNotFound() {
-  app.innerHTML = shell(
-    `<main class="page not-found"><div><p class="eyebrow">404</p><h1>未找到该视图</h1><p class="lede">返回 ForgeProof 的唯一需求入口。</p><p><a href="/" data-link>返回首页</a></p></div></main>`,
-    "Route not found",
-  );
+  app.innerHTML = shell(`<main class="page not-found"><div><p class="eyebrow">404</p><h1>未找到该视图</h1><p class="lede">返回 ForgeProof 的唯一需求入口。</p><p><a href="/" data-link>返回首页</a></p></div></main>`, "Route not found");
 }
 
 function showToast(message) {
@@ -480,44 +648,17 @@ function showToast(message) {
   window.setTimeout(() => toast.remove(), 2400);
 }
 
-async function probeApi(path) {
-  const nodes = document.querySelectorAll("[data-api-state]");
-  if (!nodes.length) return;
-
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 1800);
-  try {
-    const response = await fetch(`/api/forgeproof/view-model?path=${encodeURIComponent(path)}`, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("API_UNAVAILABLE");
-    const payload = await response.json();
-    if (payload?.mode !== MODE) throw new Error("PHASE_A_MODE_MISMATCH");
-    nodes.forEach((node) => {
-      node.textContent = "Fixture API 已连接 · 非 Live 数据";
-    });
-  } catch {
-    nodes.forEach((node) => {
-      node.textContent = "本地 Fixture · 待同步";
-    });
-  } finally {
-    window.clearTimeout(timeout);
-  }
-}
-
 function render() {
+  renderGeneration += 1;
   const route = routeFor(window.location.pathname);
   document.title = `ForgeProof · ${MODE}`;
-
   if (route.name === "home") renderHome();
-  else if (route.name === "run") renderRun(route.runId);
-  else if (route.name === "result") renderResult(route.runId);
-  else if (route.name === "public") renderPublic(route.slug);
+  else if (route.name === "run") beginRunLoad(route.runId);
+  else if (route.name === "result") beginResultLoad(route.runId);
+  else if (route.name === "public") beginResultLoad(getActiveRunId(), true, route.slug);
   else if (route.name === "demo") renderDemo();
   else renderNotFound();
-
-  window.scrollTo({ top: 0, behavior: "instant" });
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 
 function navigate(path) {
