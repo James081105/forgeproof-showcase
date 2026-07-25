@@ -1,18 +1,30 @@
 # ForgeProof
 
-ForgeProof 是一个证据驱动的自主前端交付系统。用户提交需求卡与视觉风格后，系统将生成、渲染、验证、修复、回归和交付组织为同一个 `run_id`，并把运行事件、产物哈希、验证结果、恢复记录与 Build Passport 投影汇总到统一结果页。
+## 界面预览
+
+### ForgeProof 主前端
+
+![ForgeProof 主前端](screenshots/forgeproof-home.png)
+
+### ForgeProof 运行证据
 
 ![ForgeProof 运行证据页](screenshots/forgeproof-v4-demo.png)
 
-## 生成前端
-
-仓库内包含一套可直接运行的生成前端「通感」，提供画笔与声音的双向映射、颜色音色映射、多声部播放、音频分析与往返重建交互。
+### 通感生成前端
 
 ![通感生成前端桌面版](screenshots/generated-frontend-desktop.png)
 
 <p align="center">
   <img src="screenshots/generated-frontend-mobile.png" width="360" alt="通感生成前端移动版" />
 </p>
+
+## 项目介绍
+
+ForgeProof 是一个证据驱动的自主前端交付系统。用户提交需求卡与视觉风格后，系统将生成、渲染、验证、修复、回归和交付组织为同一个 `run_id`，并把运行事件、产物哈希、验证结果、恢复记录与 Build Passport 投影汇总到统一结果页。
+
+主前端源码位于 `apps/forgeproof-shell/public/`，包含首页、Run、统一结果、公开验证、Demo reset 与 recorded evidence 视图。
+
+仓库内包含一套可直接运行的生成前端「通感」，提供画笔与声音的双向映射、颜色音色映射、多声部播放、音频分析与往返重建交互。
 
 ## 12 状态机制
 
