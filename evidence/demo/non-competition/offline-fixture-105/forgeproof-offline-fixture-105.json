@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "forgeproof.demo-evidence.v1",
+  "classification": "NON_COMPETITION",
+  "mode": "OFFLINE_FIXTURE",
+  "phaseBGateEligible": false,
+  "competitionEvidence": false,
+  "truthBoundary": "This recording demonstrates only the Phase A OFFLINE_FIXTURE shell and cannot substantiate a live or recorded-actual run.",
+  "capture": {
+    "startedAt": "2026-07-25T09:55:03.888Z",
+    "endedAt": "2026-07-25T09:56:49.979Z",
+    "wallClockDurationMs": 106091,
+    "expectedDurationSeconds": 105,
+    "videoPath": "evidence/demo/non-competition/offline-fixture-105/forgeproof-offline-fixture-105.webm",
+    "videoFileName": "forgeproof-offline-fixture-105.webm",
+    "videoSha256": "59fbe3a449c533f48bc41b81c4ea0de1fc10be94782ff91dd4578d30d99b86c8",
+    "videoBytes": 5970825,
+    "videoDurationSeconds": 108.96,
+    "videoDurationSource": "WEBM_EBML_TIMECODE_SCALE_AND_DURATION",
+    "browserMediaDurationSeconds": 108.96,
+    "browserDurationSource": "CHROMIUM_HTML_MEDIA_METADATA",
+    "continuous": true,
+    "uncut": true,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "journey": {
+    "runId": "run_fixture_dbc6b25713374e9db2c5e538a10ba66f",
+    "publicSlug": "fixture-proof-shell",
+    "createRequestCount": 1,
+    "entryRoute": "/",
+    "singleEntry": true,
+    "primaryCtaCount": 1,
+    "singlePrimaryCta": true,
+    "resultTerminal": "INCOMPLETE",
+    "routes": [
+      "/",
+      "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f",
+      "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+      "/p/fixture-proof-shell"
+    ],
+    "milestones": [
+      {
+        "name": "single-home-entry",
+        "route": "/",
+        "elapsedMs": 866
+      },
+      {
+        "name": "two-field-requirement-card",
+        "route": "/",
+        "elapsedMs": 10057
+      },
+      {
+        "name": "one-create-request-one-run-id",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f",
+        "elapsedMs": 18271
+      },
+      {
+        "name": "fixture-run-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f",
+        "elapsedMs": 30074
+      },
+      {
+        "name": "fixture-result-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+        "elapsedMs": 44148
+      },
+      {
+        "name": "fixture-replacement-edge-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+        "elapsedMs": 54099
+      },
+      {
+        "name": "fixture-repair-regression-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+        "elapsedMs": 66064
+      },
+      {
+        "name": "fixture-round-trace-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+        "elapsedMs": 76083
+      },
+      {
+        "name": "fixture-incomplete-terminal-structure",
+        "route": "/runs/run_fixture_dbc6b25713374e9db2c5e538a10ba66f/result",
+        "elapsedMs": 84062
+      },
+      {
+        "name": "read-only-public-projection",
+        "route": "/p/fixture-proof-shell",
+        "elapsedMs": 94172
+      },
+      {
+        "name": "fixture-proof-metrics-structure",
+        "route": "/p/fixture-proof-shell",
+        "elapsedMs": 102081
+      },
+      {
+        "name": "continuous-journey-complete",
+        "route": "/p/fixture-proof-shell",
+        "elapsedMs": 105075
+      }
+    ]
+  },
+  "assertions": [
+    "one requirement form with two fields",
+    "one primary create CTA",
+    "one POST /api/forgeproof/runs request",
+    "one server-created run_id across Run, Result, and public projection",
+    "OFFLINE_FIXTURE mode visible on every route",
+    "Fixture result remains INCOMPLETE and contains no PUBLISHED claim",
+    "public projection is read-only",
+    "video duration independently read from WebM metadata and Chromium media metadata"
+  ]
+}
