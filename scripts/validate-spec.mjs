@@ -57,7 +57,15 @@ assert.equal(
   sourceLock.sources.buildPassportPro.integrationTargetRevision,
   "8e83fa9dda72b5a509b39457155eac45da4cebcb"
 );
-assert.equal(sourceLock.sources.evoforge.integrationTargetRevision, "EVO_COMPLETED_SHA");
+assert.equal(sourceLock.primaryRepository, "https://github.com/AdventureX-Ciallo/forgeproof");
+assert.match(sourceLock.sources.evoforge.developmentRevision, /^[0-9a-f]{40}$/);
+assert.equal(
+  sourceLock.sources.evoforge.developmentRevision,
+  sourceLock.sources.evoforge.observedReferenceRevision
+);
+assert.equal(sourceLock.sources.evoforge.completionRevision, null);
+assert.equal(sourceLock.sources.evoforge.implementationStatus, "STATE_CHAIN_IN_PROGRESS");
+assert.equal(sourceLock.truthBoundary.currentIntegrationMode, "OFFLINE_FIXTURE");
 
 const markdownFiles = [
   "README.md",

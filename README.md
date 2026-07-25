@@ -31,9 +31,10 @@ flowchart LR
 
 本仓库是一份实施级融合规范，不把规划写成已完成事实。
 
-- 设计基线按项目负责人提供的前提处理：权威 EvoForge 完成分支已具备 12 状态、至少三轮、真实多模态 Verify、素材重画、代码修复、浏览器回归和 60 分钟长跑。
-- 接入前必须把 `EVO_COMPLETED_SHA` 替换成权威完成分支 SHA，并用真实 Run 通过本仓库定义的 Gate。
-- 当前公开可读的 EvoForge `a47168bf074e48964b9cf95065661c1385c4d5b4` 自述为 Candidate，不能代替权威完成分支的证据。此差异不改变融合架构，但会阻止未经验证的发布。
+- 当前事实是 EvoForge 状态链仍在开发，尚不存在可供 ForgeProof 固定的完成分支；12 状态、真实三轮、ACCEPT、素材重画、代码修复和 60 分钟长跑均保持 `UNPROVEN`。
+- 当前可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`，其 README 自述为 Candidate，只用于冻结接口形状，不作为赛道完成证据。
+- ForgeProof 当前进入 Phase A：使用明确标记的 `OFFLINE_FIXTURE` 实现 Manifest、Validator、BPP Projector、统一 Shell、outbox 和测试。
+- EvoForge 状态链完成并固定真实 SHA 后进入 Phase B：只新增 `LiveEvoRunSource` 和真实事件映射，不重写 Phase A 模块。
 - BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，融合方案只复用可靠的 `http_json_metric_v1`，不虚构 BPP 浏览器执行能力。
 - “最多 500 个逻辑 Agent”是编排上限。只有完成压力测试并保留报告后，才能宣称实际达到 500 并发。
 - 团队经历、青少年真实使用、反馈原话和官方双赛道资格必须来自真实材料，不能由模型生成。
@@ -69,6 +70,15 @@ npm test
 
 ## 推荐仓库策略
 
-最终参赛主仓库以 EvoForge 权威完成分支为基础，将 BPP 冻结提交以不 squash 的 `git subtree` 接入 `services/build-passport-pro/`，融合层只新增 `integration/forgeproof/` 与 `apps/forgeproof-shell/`。若官方书面规则不允许合并既有历史，则维持 BPP 独立服务并固定 SHA。两种形式都不得重写或伪造 Commit 历史。
+`AdventureX-Ciallo/forgeproof` 是现在和最终提交使用的统一主仓库，不再把 EvoForge 仓库改造成主仓库。开发期间三个仓库保持相邻 checkout：
 
-机器可读的来源状态见 [`SOURCE_LOCK.json`](SOURCE_LOCK.json)。其中 `EVO_COMPLETED_SHA` 是发布阻断占位符，必须替换为实际完成分支提交。
+```text
+documents/
+├── forgeproof/        # 唯一融合主仓库
+├── evoforge-q4/       # 状态链上游，仍在开发
+└── build-passport/    # BPP 冻结上游
+```
+
+ForgeProof 通过 `EVOFORGE_DIR`、`BPP_DIR` 和 Adapter/API 边界连接上游；多 Agent 的 branch/worktree 仍属于 ForgeProof，不创建第三个产品仓库。最终是否把上游以 subtree、submodule 或独立服务打包，等待官方书面规则确认，但不会改变 ForgeProof 的主仓库地位，也不会重写或伪造原始历史。
+
+机器可读的来源状态见 [`SOURCE_LOCK.json`](SOURCE_LOCK.json)。当前开发基线固定为 `a47168bf074e48964b9cf95065661c1385c4d5b4`，`completionRevision: null` 会阻止发布态 Claim；状态链完成后必须把完成提交另行写入 `completionRevision`，切换 Live Source 并重新运行全部 Gate，不能覆盖或重命名开发基线来冒充完成提交。

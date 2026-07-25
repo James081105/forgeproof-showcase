@@ -2,41 +2,40 @@
 
 ## 1. 完成定义
 
-五小时结束时必须有：
+当前五小时执行的是 **Phase A 融合基础版**。五小时结束时必须有：
 
 - 一个 ForgeProof 名称、入口、CTA、用户旅程和结果页。
-- 同一 `run_id` 贯穿 EvoForge、Manifest、BPP 和公开结果。
-- 三轮零人工干预、一次素材重画、一次代码修复及回归。
-- 成功 Run `ACCEPT` 和独立负例 `ESCALATE`。
-- 60 分钟真实无人 Run、曲线、checkpoint、成本和原始日志。
-- BPP Project、Contract、TestRun、Claim 和 Snapshot。
-- 一键启动、reset、断网真实回放、主备视频和回滚点。
+- `FixtureRunSource`、`EvoRunSource` 接口和固定 `OFFLINE_FIXTURE` 标识。
+- Fixture `run_id` 贯穿 Manifest、Proof、BPP 和统一结果。
+- Manifest Validator、Proof metrics、BPP Projector、幂等 journal 和 outbox。
+- BPP Project、Contract、TestRun、Claim 和 Snapshot 的 Fixture 集成测试。
+- 一键启动、reset、断网 Fixture 回放和回滚点。
 
-不在这五小时内重写两个核心系统。
+以下属于 **Phase B 发布 Gate**，状态链完成前保持 `UNPROVEN`：真实三轮零人工干预、素材重画、代码修复、ACCEPT/ESCALATE、60 分钟长跑、真实 Demo 和比赛 Claim。Phase A 不重写两个核心系统，也不实现临时第二状态机。
 
 ## 2. 时间线
 
 | 时间 | 工作 | 阶段出口 |
 |---|---|---|
-| 0:00–0:20 | 固定两仓 SHA、tag、端口、`.env`、Schema；立即启动新 60 分钟 Run | 基线和接口冻结 |
-| 0:20–1:10 | Evo 导出、Schema Validator、哈希链、Proof 聚合 | 真实 Run 可生成 Proof JSON |
+| 0:00–0:20 | 固定当前 Evo 开发 SHA、BPP SHA、端口、`.env`、RunSource 接口和 Schema | Fixture 基线和接口冻结 |
+| 0:20–1:10 | Fixture Source、Schema Validator、哈希链、Proof 聚合 | Fixture Run 可生成 Proof JSON |
 | 0:20–1:20 | BPP Client、映射、幂等、outbox | Fixture 可投影 BPP |
 | 0:20–1:30 | 首页、Run 页、Result 页骨架 | 单一路径可打开 |
-| 1:10–2:00 | 联调 Project -> Contract -> TestSpec -> Freeze -> Build -> TestRun | 首个真实 ProofRun |
-| 2:00–2:45 | Claim、Snapshot、三轮轨迹、前后素材、diff、曲线和成本 | Result 页完整 |
+| 1:10–2:00 | 联调 Project -> Contract -> TestSpec -> Freeze -> Build -> TestRun | 首个 Fixture ProofRun |
+| 2:00–2:45 | Claim、Snapshot、Fixture 轨迹、前后素材、diff、曲线和成本 | Result 页完整且标识 Fixture |
 | 2:45–3:25 | 幂等、篡改、缺事件、乱序、断网、重启、密钥检查 | 失败关闭通过 |
-| 3:25–4:00 | 两仓回归、融合 E2E、冷启动、三次 reset | Release Candidate |
-| 4:00–4:30 | 105 秒 Demo、两次彩排、主备录屏 | Demo 冻结 |
-| 4:30–5:00 | README、证据索引、双赛道材料、最后启动、tag、push | 可提交版本 |
+| 3:25–4:00 | RunSource 契约测试、BPP 回归、融合 E2E、三次 reset | Integration Foundation RC |
+| 4:00–4:30 | 状态链事件映射表、Live Adapter 空实现和接入 Gate | Phase B 接入点冻结 |
+| 4:30–5:00 | README、事实边界、最后启动、tag、push | 可继续开发的基础版本 |
 
 硬时间门：
 
 - `T+20`：Schema 冻结。
 - `T+90`：Manifest 生成 Proof。
-- `T+120`：真实 BPP ProofRun。
-- `T+165`：统一 Result 有真实三轮。
+- `T+120`：Fixture BPP ProofRun。
+- `T+165`：统一 Result 完成且始终标记 Fixture。
 - `T+210`：P0 故障测试通过。
-- `T+240`：功能冻结。
+- `T+240`：Live Adapter 边界冻结。
 - `T+285`：最后一次干净启动。
 - `T+300`：远端提交完成。
 
@@ -46,23 +45,23 @@
 |---|---|---|
 | A0 Integration Owner | 接口、Schema、根配置、合并 | 无边界冲突 |
 | A1 Manifest | 导出、Validator、Proof | 篡改/缺失失败关闭 |
-| A2 Evo Adapter | Run 启动与事件读取 | 同一 run ID |
+| A2 Evo Adapter | RunSource 接口、Fixture Source、Live 空实现 | 同一 run ID、无假 Live |
 | A3 BPP Sync | API、幂等、outbox | 首次与重复同步通过 |
 | A4 Shell | 首页、Run、Result、公开页 | 无第二入口 |
 | A5 QA | Unit、E2E、故障和隐私 | P0 Gate 全绿 |
 | A6 Reliability | install/dev/reset/health/recovery | 三次冷 reset |
-| A7 Demo/Docs | 真实证据、视频、提交材料 | 105 秒冻结脚本 |
+| A7 Demo/Docs | Fixture 集成演示、事实边界、Phase B 提交框架 | Fixture 标签不可隐藏、接入清单完整 |
 
 最多 8 个 Lane 写代码。500 逻辑 Agent 主要用于只读审查、反例、复现和交叉验证。
 
 ## 4. 第一小时具体顺序
 
-1. 读取权威 Evo 完成 SHA 与 BPP 冻结 SHA。
-2. 创建 `pre-fusion-evo-*`、`pre-fusion-bpp-*` 和 integration branch。
+1. 读取当前 Evo 开发 SHA 与 BPP 冻结 SHA，明确没有完成 SHA。
+2. 在 ForgeProof 主仓库创建 integration branch；两个上游保持相邻 checkout。
 3. 锁定 `run-manifest.v1` 与 `proof.v1`。
-4. 确定一个真实三轮 Run 和一个 ESCALATE 负例。
-5. 启动新的 60 分钟 Run，和融合开发并行。
-6. A1 用真实 Run 做 golden manifest。
+4. 只选择 `OFFLINE_FIXTURE` 作为结构 golden case。
+5. 冻结 `EvoRunSource` 接口和未来 Live Event 最小字段。
+6. A1 用 Fixture 做 golden manifest，测试不得声称比赛硬门。
 7. A3 只接 BPP 现有 API，不改 BPP runner/compiler。
 8. A4 先做 Result 首屏，所有值都来自 ViewModel。
 9. A5 立即写篡改、重复投影和 token 泄漏反例。
@@ -108,9 +107,19 @@ pnpm forgeproof:demo
 
 ## 7. Go/No-Go
 
-### Go
+### Phase A Development Go
 
-- 权威 SHA 可追溯。
+- ForgeProof 主仓库和当前上游 SHA 可追溯。
+- 干净环境一条命令启动 Fixture 模式。
+- Fixture 可从 Manifest 投影到 BPP Snapshot。
+- BPP 同步幂等并有 outbox。
+- 统一页面没有第二入口，Fixture 标签不可隐藏。
+- 三次 reset、篡改、断网和密钥测试通过。
+- Live Adapter 未实现时返回明确的 `LIVE_SOURCE_UNAVAILABLE`。
+
+### Phase B Release Go
+
+- EvoForge 完成 SHA 可追溯并写入 Source Lock。
 - 干净环境一条命令启动。
 - 真实 Run 可从 Manifest 投影到 Snapshot。
 - 三轮、重画、代码修复、回归和 ACCEPT 证据齐全。
@@ -137,6 +146,6 @@ pnpm forgeproof:demo
 
 依次删除：动画、高级筛选、语音、并发控制台高级可视化、多主题分享、多项目列表和公开页非核心细节。
 
-绝不删除：唯一入口、三轮、素材重画、代码修复、真实长跑、ProofRun、统一结果页、失败关闭、断网真实回放、reset 和一键启动。
+Phase A 绝不删除：唯一入口骨架、RunSource、Manifest、Validator、Fixture ProofRun、统一结果页骨架、失败关闭、reset 和一键启动目标。Phase B 绝不删除：真实三轮、素材重画、代码修复、真实长跑、真实 ProofRun 和断网真实回放。
 
-若 `T+120` 未打通 BPP，停止所有视觉优化，只保留 proof metrics、outbox、四个 Claim 和 Result。若 `T+210` 失败关闭仍不通过，不发布 Snapshot，改为诚实演示本地 Proof 与待同步状态。
+若 `T+120` 未打通 BPP，停止所有视觉优化，只保留 proof metrics、outbox、四个 Fixture Claim 和 Result。若 `T+210` 失败关闭仍不通过，不发布 Snapshot。状态链未完成期间不制作宣称真实三轮或长跑的参赛 Demo。

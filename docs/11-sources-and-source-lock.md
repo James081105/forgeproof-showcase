@@ -4,10 +4,13 @@
 
 | 来源 | URL | 本方案使用方式 |
 |---|---|---|
-| EvoForge | https://github.com/AdventureX-Ciallo/evoforge-q4 | 权威完成分支是最终参赛主线；当前占位为 `EVO_COMPLETED_SHA` |
+| ForgeProof | https://github.com/AdventureX-Ciallo/forgeproof | 统一开发与最终提交主仓库 |
+| EvoForge | https://github.com/AdventureX-Ciallo/evoforge-q4 | 状态链上游仍在开发；当前开发基线为 `a47168bf074e48964b9cf95065661c1385c4d5b4` |
 | Build Passport Pro | https://github.com/AdventureX-Ciallo/build-passport-pro | 冻结基线 `8e83fa9dda72b5a509b39457155eac45da4cebcb` |
 
-当前本地可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。其 README 自述为 Candidate，因此本规范不会把该 reference 当成完成态证据。项目负责人要求架构按另一个权威完成分支已满足全部能力设计；实施时必须将该分支的实际 SHA 写入 `SOURCE_LOCK.json`。
+当前本地可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。其 README 自述为 Candidate，状态链仍在开发，因此本规范不会把该 reference 当成完成态证据，也不假设另有一个未固定的完成分支。Phase A 使用 Fixture 实现稳定融合边界；Phase B 才固定真实完成 SHA。
+
+开发期间三个仓库保持相邻 checkout，通过目录和 API 边界连接。最终打包形式等待官方确认，但 ForgeProof 始终是统一主仓库。
 
 ## 2. 官方资料入口
 
@@ -30,12 +33,13 @@
 
 发布前执行：
 
-1. 将 `EVO_COMPLETED_SHA` 替换为 40 位真实 Git SHA。
-2. 校验对应 commit 可从远端读取。
-3. 运行两仓原测试。
-4. 用真实 Run 生成 Manifest 和 Proof。
-5. 保存最终 ForgeProof SHA、BPP SHA 和 EvoForge SHA 到提交材料。
-6. 对照官方规则披露赛前代码和融合 Commit，不隐藏历史。
+1. 状态链开发期间使用 `developmentRevision` 中的 40 位 SHA 做可重复接口测试；当前为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。
+2. 发布前将 `completionRevision: null` 替换为 40 位真实完成 SHA。
+3. 校验对应 commit 可从远端读取。
+4. 运行两仓原测试。
+5. 用真实 Run 生成 Manifest 和 Proof。
+6. 保存最终 ForgeProof SHA、BPP SHA 和 EvoForge SHA 到提交材料。
+7. 对照官方规则披露赛前代码和融合 Commit，不隐藏历史。
 
 ## 5. 引用口径
 
