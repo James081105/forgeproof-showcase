@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "forgeproof.run-manifest.v1",
+  "runId": "run_fixture_01",
+  "mode": "OFFLINE_FIXTURE",
+  "input": {
+    "requirementCard": "做一个支持城市筛选和收藏的青年活动页",
+    "styleReference": "明亮克制，像会长期使用的创造工具",
+    "requirementHash": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "source": {
+    "evoforgeRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+    "forgeproofRevision": "FROZEN_SEED",
+    "bppRevision": "8e83fa9dda72b5a509b39457155eac45da4cebcb"
+  },
+  "timing": {
+    "startedAt": "2026-07-25T10:00:00.000Z",
+    "endedAt": "2026-07-25T11:03:00.000Z"
+  },
+  "status": "ACCEPT",
+  "stateCoverage": {
+    "implemented": [
+      "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
+      "TRIAGE", "REPAIR", "REGRESSION", "CHECKPOINT", "ACCEPT", "ESCALATE"
+    ],
+    "visited": [
+      "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
+      "TRIAGE", "REPAIR", "REGRESSION", "CHECKPOINT", "ACCEPT"
+    ],
+    "terminal": "ACCEPT"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "startedAt": "2026-07-25T10:01:00.000Z",
+      "endedAt": "2026-07-25T10:18:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "asset_old",
+          "kind": "ASSET",
+          "relativePath": "artifacts/round-1/hero-old.png",
+          "mediaType": "image/png",
+          "byteSize": 1024,
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "createdAt": "2026-07-25T10:03:00.000Z",
+          "producer": "ASSET",
+          "round": 1,
+          "sourceEventId": "evt_asset_old"
+        },
+        {
+          "artifactId": "shot_1",
+          "kind": "SCREENSHOT",
+          "relativePath": "artifacts/round-1/page.png",
+          "mediaType": "image/png",
+          "byteSize": 2048,
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "createdAt": "2026-07-25T10:05:00.000Z",
+          "producer": "RUNNER",
+          "round": 1,
+          "sourceEventId": "evt_shot_1"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "finding_asset",
+          "category": "ASSET_OFF_TOPIC",
+          "severity": "MAJOR",
+          "evidenceRefs": ["asset_old", "shot_1"],
+          "createdAt": "2026-07-25T10:07:00.000Z"
+        }
+      ],
+      "repairs": [
+        {
+          "repairId": "repair_asset",
+          "findingIds": ["finding_asset"],
+          "decision": "REGENERATE_ASSET",
+          "oldArtifactHashes": ["2222222222222222222222222222222222222222222222222222222222222222"],
+          "newArtifactHashes": ["4444444444444444444444444444444444444444444444444444444444444444"],
+          "rerenderEventId": "evt_rerender_1",
+          "createdAt": "2026-07-25T10:12:00.000Z"
+        }
+      ],
+      "regressions": [
+        {
+          "regressionId": "reg_asset",
+          "repairId": "repair_asset",
+          "subjectHashes": ["4444444444444444444444444444444444444444444444444444444444444444"],
+          "verdict": "PASS",
+          "evidenceRefs": ["evt_rerender_1"],
+          "createdAt": "2026-07-25T10:17:00.000Z"
+        }
+      ],
+      "metrics": {
+        "asset_relevance": 0.72,
+        "style_consistency": 0.76,
+        "interaction_pass_ratio": 0.5
+      }
+    },
+    {
+      "round": 2,
+      "startedAt": "2026-07-25T10:18:00.000Z",
+      "endedAt": "2026-07-25T10:36:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "asset_new",
+          "kind": "ASSET",
+          "relativePath": "artifacts/round-2/hero-new.png",
+          "mediaType": "image/png",
+          "byteSize": 1200,
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "createdAt": "2026-07-25T10:19:00.000Z",
+          "producer": "ASSET",
+          "round": 2,
+          "sourceEventId": "evt_asset_new",
+          "replacesArtifactId": "asset_old"
+        },
+        {
+          "artifactId": "trace_fail",
+          "kind": "TRACE",
+          "relativePath": "artifacts/round-2/interaction.zip",
+          "mediaType": "application/zip",
+          "byteSize": 4096,
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "createdAt": "2026-07-25T10:24:00.000Z",
+          "producer": "VERIFY",
+          "round": 2,
+          "sourceEventId": "evt_trace_fail"
+        },
+        {
+          "artifactId": "diff_button",
+          "kind": "DIFF",
+          "relativePath": "artifacts/round-2/button.patch",
+          "mediaType": "text/x-diff",
+          "byteSize": 512,
+          "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "createdAt": "2026-07-25T10:29:00.000Z",
+          "producer": "BUILDER",
+          "round": 2,
+          "sourceEventId": "evt_diff_button"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "finding_button",
+          "category": "INTERACTION",
+          "severity": "BLOCKER",
+          "evidenceRefs": ["trace_fail"],
+          "createdAt": "2026-07-25T10:25:00.000Z"
+        }
+      ],
+      "repairs": [
+        {
+          "repairId": "repair_button",
+          "findingIds": ["finding_button"],
+          "decision": "PATCH_CODE",
+          "oldArtifactHashes": ["7777777777777777777777777777777777777777777777777777777777777777"],
+          "newArtifactHashes": ["8888888888888888888888888888888888888888888888888888888888888888"],
+          "rerenderEventId": "evt_rerender_2",
+          "createdAt": "2026-07-25T10:30:00.000Z"
+        }
+      ],
+      "regressions": [
+        {
+          "regressionId": "reg_button",
+          "repairId": "repair_button",
+          "subjectHashes": ["8888888888888888888888888888888888888888888888888888888888888888"],
+          "verdict": "PASS",
+          "evidenceRefs": ["evt_rerender_2", "trace_fail"],
+          "createdAt": "2026-07-25T10:35:00.000Z"
+        }
+      ],
+      "metrics": {
+        "asset_relevance": 0.91,
+        "style_consistency": 0.89,
+        "interaction_pass_ratio": 0.9
+      }
+    },
+    {
+      "round": 3,
+      "startedAt": "2026-07-25T10:36:00.000Z",
+      "endedAt": "2026-07-25T11:03:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "final_build",
+          "kind": "CODE",
+          "relativePath": "artifacts/round-3/final.zip",
+          "mediaType": "application/zip",
+          "byteSize": 8192,
+          "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "createdAt": "2026-07-25T10:38:00.000Z",
+          "producer": "BUILDER",
+          "round": 3,
+          "sourceEventId": "evt_final_build"
+        },
+        {
+          "artifactId": "trace_pass",
+          "kind": "TRACE",
+          "relativePath": "artifacts/round-3/interaction-pass.zip",
+          "mediaType": "application/zip",
+          "byteSize": 4200,
+          "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+          "createdAt": "2026-07-25T10:58:00.000Z",
+          "producer": "VERIFY",
+          "round": 3,
+          "sourceEventId": "evt_trace_pass"
+        }
+      ],
+      "findings": [],
+      "repairs": [],
+      "regressions": [],
+      "metrics": {
+        "asset_relevance": 0.94,
+        "style_consistency": 0.92,
+        "interaction_pass_ratio": 1.0
+      }
+    }
+  ],
+  "longRun": {
+    "startedAt": "2026-07-25T10:00:00.000Z",
+    "endedAt": "2026-07-25T11:03:00.000Z",
+    "unattendedMinutes": 63,
+    "humanEventsBetweenRounds": 0,
+    "checkpoints": [
+      {
+        "checkpointId": "cp_1",
+        "createdAt": "2026-07-25T10:18:00.000Z",
+        "requirementHash": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      {
+        "checkpointId": "cp_2",
+        "createdAt": "2026-07-25T10:36:00.000Z",
+        "requirementHash": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    ],
+    "recoveryEvents": [
+      {
+        "eventId": "recovery_1",
+        "createdAt": "2026-07-25T10:37:00.000Z",
+        "checkpointId": "cp_2",
+        "outcome": "RESUMED"
+      }
+    ],
+    "cost": {
+      "inputTokens": 120000,
+      "outputTokens": 30000,
+      "imageCalls": 4,
+      "amount": 8.6,
+      "currency": "CNY"
+    },
+    "metricSeries": [
+      { "timestamp": "2026-07-25T10:10:00.000Z", "metric": "quality", "value": 0.62 },
+      { "timestamp": "2026-07-25T10:32:00.000Z", "metric": "quality", "value": 0.84 },
+      { "timestamp": "2026-07-25T11:02:00.000Z", "metric": "quality", "value": 0.94 }
+    ]
+  },
+  "eventChain": {
+    "algorithm": "SHA-256",
+    "eventCount": 42,
+    "headHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

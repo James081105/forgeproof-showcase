@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forgeproof.dev/schemas/forgeproof-proof.v1.schema.json",
+  "title": "ForgeProof Proof v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "sourceMode", "manifestHash", "computedAt", "valid", "metrics", "claims", "validationErrors"],
+  "properties": {
+    "schemaVersion": { "const": "forgeproof.proof.v1" },
+    "runId": { "type": "string", "minLength": 3 },
+    "sourceMode": { "enum": ["LIVE", "RECORDED_ACTUAL_RUN", "OFFLINE_FIXTURE"] },
+    "manifestHash": { "$ref": "#/$defs/hex64" },
+    "computedAt": { "type": "string", "minLength": 20 },
+    "valid": { "type": "boolean" },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementedStateCount", "successfulPathStateCount", "escalateNegativeCovered",
+        "autonomousRounds", "unattendedMinutes", "humanEventsBetweenRounds",
+        "assetRegenerationCount", "codeRepairCount", "regressionPassCount", "finalGatePassed"
+      ],
+      "properties": {
+        "implementedStateCount": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "successfulPathStateCount": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "escalateNegativeCovered": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "autonomousRounds": { "type": "integer", "minimum": 0 },
+        "unattendedMinutes": { "type": "number", "minimum": 0 },
+        "humanEventsBetweenRounds": { "type": "integer", "minimum": 0 },
+        "assetRegenerationCount": { "type": "integer", "minimum": 0 },
+        "codeRepairCount": { "type": "integer", "minimum": 0 },
+        "regressionPassCount": { "type": "integer", "minimum": 0 },
+        "finalGatePassed": { "type": "integer", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claimKey", "status", "ruleVersion", "evidenceRefs"],
+        "properties": {
+          "claimKey": {
+            "enum": ["autonomous_loop", "multimodal_asset_repair", "interaction_code_repair", "long_run_stability", "state_coverage"]
+          },
+          "status": { "enum": ["PASS", "FAIL", "INCOMPLETE"] },
+          "ruleVersion": { "type": "string", "minLength": 1 },
+          "evidenceRefs": {
+            "type": "array", "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "validationErrors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string", "minLength": 1 },
+          "path": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "forgeproof-integration-spec",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Execution-grade integration specification for ForgeProof.",
+  "scripts": {
+    "test": "node scripts/validate-spec.mjs",
+    "validate": "node scripts/validate-spec.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  }
+}

@@ -1,0 +1,45 @@
+# 来源与版本锁
+
+## 1. 原始仓库
+
+| 来源 | URL | 本方案使用方式 |
+|---|---|---|
+| EvoForge | https://github.com/AdventureX-Ciallo/evoforge-q4 | 权威完成分支是最终参赛主线；当前占位为 `EVO_COMPLETED_SHA` |
+| Build Passport Pro | https://github.com/AdventureX-Ciallo/build-passport-pro | 冻结基线 `8e83fa9dda72b5a509b39457155eac45da4cebcb` |
+
+当前本地可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。其 README 自述为 Candidate，因此本规范不会把该 reference 当成完成态证据。项目负责人要求架构按另一个权威完成分支已满足全部能力设计；实施时必须将该分支的实际 SHA 写入 `SOURCE_LOCK.json`。
+
+## 2. 官方资料入口
+
+- AdventureX 2026 赛道表：https://adventurex.feishu.cn/share/base/view/shrcnDtHB7f5NTUAwMeiIJhNnNd
+- AdventureX 2026 终极指南：https://adventurex.feishu.cn/docx/FOhLdr0Y3okbATxWvBQcoFx0nEd
+- AdventureX 官网：https://adventure-x.org/zh
+- 历史项目：https://gallery.adventure-x.org/
+- 历史获奖项目：https://gallery.adventure-x.org/winners
+
+本方案的双赛道 Gate 以项目负责人在任务中提供的阶跃星辰和智能少年赛道原文为产品输入。总规则中的多赛道、既有代码和仓库合并条款仍需在提交前以最新官方书面材料复核。
+
+## 3. 模型与执行器
+
+- `step-explore`：项目负责人提供的阶跃私有预览模型，通过 Claude CLI Provider 使用。仓库不记录私有 endpoint、token 或未公开内部元数据。
+- `gpt-5.6-sol`：项目负责人指定的 Codex 子智能体模型。每个实际任务仍需记录执行器返回的模型和时间元数据。
+
+配置名称不是运行证据。只有 Provider 返回值、服务端遥测和任务日志能够证明实际使用模型。
+
+## 4. 版本锁流程
+
+发布前执行：
+
+1. 将 `EVO_COMPLETED_SHA` 替换为 40 位真实 Git SHA。
+2. 校验对应 commit 可从远端读取。
+3. 运行两仓原测试。
+4. 用真实 Run 生成 Manifest 和 Proof。
+5. 保存最终 ForgeProof SHA、BPP SHA 和 EvoForge SHA 到提交材料。
+6. 对照官方规则披露赛前代码和融合 Commit，不隐藏历史。
+
+## 5. 引用口径
+
+- “已实现”必须有固定源码、测试或真实 Run。
+- “支持”必须有可运行路径或机器可读契约。
+- “实测”必须有原始测量记录。
+- “计划”不得在 README、Demo 或答辩中改写成完成事实。

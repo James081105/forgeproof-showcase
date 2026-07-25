@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "forgeproof.source-lock.v1",
+  "generatedFor": "integration-planning",
+  "sources": {
+    "evoforge": {
+      "repository": "https://github.com/AdventureX-Ciallo/evoforge-q4",
+      "observedReferenceRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+      "integrationTargetRevision": "EVO_COMPLETED_SHA",
+      "releaseStatus": "BLOCKED_UNTIL_COMPLETED_SHA_IS_PINNED"
+    },
+    "buildPassportPro": {
+      "repository": "https://github.com/AdventureX-Ciallo/build-passport-pro",
+      "integrationTargetRevision": "8e83fa9dda72b5a509b39457155eac45da4cebcb",
+      "releaseStatus": "PINNED_FROZEN_BASELINE"
+    }
+  },
+  "truthBoundary": {
+    "planningAssumption": "The authoritative EvoForge completion branch satisfies all 12-state and competition runtime gates.",
+    "requiredBeforeRelease": [
+      "Replace EVO_COMPLETED_SHA",
+      "Attach a real three-round run",
+      "Attach an independent ESCALATE run",
+      "Attach a real unattended run of at least 60 minutes",
+      "Pass the ForgeProof integration gates"
+    ]
+  }
+}
