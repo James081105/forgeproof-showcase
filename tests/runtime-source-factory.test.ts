@@ -103,6 +103,13 @@ test("FORGEPROOF_RUN_SOURCE=recorded selects the immutable RecordedActualRunSour
   assert.equal(runtime.runSource.mode, "RECORDED_ACTUAL_RUN");
   const { url } = await runtime.start();
 
+  const browserConfigResponse = await fetch(`${url}/runtime-config.js`);
+  assert.equal(browserConfigResponse.status, 200);
+  const browserConfig = await browserConfigResponse.text();
+  assert.match(browserConfig, /RECORDED_ACTUAL_RUN/u);
+  assert.match(browserConfig, /TEST_FIXTURE/u);
+  assert.match(browserConfig, new RegExp(RUN_ID, "u"));
+
   // POST /runs attaches to (replays) the recorded run rather than creating a new one.
   const created = await fetch(`${url}/api/forgeproof/runs`, {
     method: "POST",

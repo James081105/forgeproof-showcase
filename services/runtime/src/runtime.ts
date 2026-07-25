@@ -33,6 +33,7 @@ import {
 import { PersistentProofStore } from "./proof-store.ts";
 import { PersistentProjectionService } from "./projection-service.ts";
 import { RecordedRuntimeRunSource } from "./recorded-run-source.ts";
+import { stageRuntimeShell } from "./runtime-shell.ts";
 
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 export const FIXTURE_PUBLIC_SLUG = "fixture-proof-shell";
@@ -130,12 +131,33 @@ export class ForgeProofRuntime {
   ): Promise<ForgeProofRuntime> {
     const config = resolveRuntimeOptions(rawOptions);
     await mkdir(config.stateDir, { recursive: true });
-    if (composition) return new ForgeProofRuntime({ config, composition });
-
-    const built = config.runSource === "recorded"
+    const built = composition ?? (config.runSource === "recorded"
       ? await ForgeProofRuntime.#openRecordedComposition(config)
-      : await ForgeProofRuntime.#openFixtureComposition(config);
-    return new ForgeProofRuntime({ config, composition: built });
+      : await ForgeProofRuntime.#openFixtureComposition(config));
+    const latestRunId = await built.runSource.latestRunId();
+    const latestManifest = latestRunId === null ? null : await built.runSource.manifest(latestRunId);
+    const staged = await stageRuntimeShell({
+      sourceRoot: config.shellRoot,
+      stateDir: config.stateDir,
+      sourceMode: built.runSource.mode,
+      evidenceClassification: built.runSource.mode === "OFFLINE_FIXTURE"
+        ? "OFFLINE_FIXTURE"
+        : composition
+          ? "TEST_FIXTURE"
+          : config.recorded?.allowTestFixture === true
+            ? "TEST_FIXTURE"
+            : "RECORDED_ACTUAL_RUN",
+      latestRunId,
+      ...(latestManifest ? {
+        requirementCard: latestManifest.input.requirementCard,
+        styleReference: latestManifest.input.styleReference
+      } : {}),
+      ...(config.demoBackup ? { backup: config.demoBackup } : {})
+    });
+    return new ForgeProofRuntime({
+      config: { ...config, shellRoot: staged.shellRoot },
+      composition: built
+    });
   }
 
   static #bppOptions(
@@ -256,8 +278,11 @@ export class ForgeProofRuntime {
 
   async stop(): Promise<void> {
     if (!this.server.listening) return;
+    const closed = once(this.server, "close");
     this.server.close();
-    await once(this.server, "close");
+    this.server.closeIdleConnections();
+    this.server.closeAllConnections();
+    await closed;
   }
 
   async reset(): Promise<{ resetId: string; healthy: true; checks: Record<string, boolean> }> {

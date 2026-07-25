@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "forgeproof.recorded-resilience-test.v1",
+  "classification": "TEST_FIXTURE",
+  "runId": "run_music_recorded_resilience",
+  "createRequests": 0,
+  "coldStartManifestHash": "0e4411445c0fd28937ffad3e62e043b33acaa69476112a22ea798fd82acfe17d",
+  "resetIds": [
+    "reset_1784985046089_92d13c353e08418cacd3a8ff465dbd94",
+    "reset_1784985046986_a48f1cddef074d0e9a7d0ed960556f0d",
+    "reset_1784985047884_22c7ea7cb2e24355978ed6af9f3465c6"
+  ],
+  "resets": 3,
+  "offlineReplay": true,
+  "viewportProject": "mobile-chromium",
+  "outputHash": "4931b9e2e3b10fab257191bf546c78445a8b5df2e21ce17e12153c54987a5ad8"
+}

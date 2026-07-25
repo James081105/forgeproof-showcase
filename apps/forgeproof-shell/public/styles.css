@@ -88,6 +88,12 @@ a:hover {
   letter-spacing: 0;
 }
 
+.mode-banner.is-recorded {
+  border-bottom-color: #087e8b;
+  background: #d8eeee;
+  color: #123f43;
+}
+
 .shell {
   min-height: calc(100vh - 38px);
 }
@@ -820,6 +826,34 @@ textarea[aria-invalid="true"] {
   padding: 20px;
   border: 1px solid var(--line);
   background: var(--paper);
+}
+
+.demo-backup {
+  margin-top: 18px;
+}
+
+.demo-backup video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #101614;
+}
+
+.backup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 13px 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.replay-notice {
+  border-color: #75afb5;
+  background: var(--teal-wash);
+  color: #174f55;
 }
 
 .toast {

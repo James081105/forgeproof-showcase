@@ -27,6 +27,8 @@ export interface ForgeProofRuntimeOptions {
   recordedBundleRoot?: string;
   recordedBundleSha256?: string;
   recordedAllowTestFixture?: boolean;
+  demoBackupVideoPath?: string;
+  demoBackupSidecarPath?: string;
 }
 
 export interface ResolvedForgeProofRuntimeOptions {
@@ -43,6 +45,26 @@ export interface ResolvedForgeProofRuntimeOptions {
   runSource: RunSourceKind;
   sourceLockPath: string;
   recorded?: RecordedRunSourceConfig;
+  demoBackup?: {
+    videoPath: string;
+    sidecarPath: string;
+  };
+}
+
+function resolveDemoBackup(
+  options: ForgeProofRuntimeOptions,
+  environment: NodeJS.ProcessEnv
+): { videoPath: string; sidecarPath: string } | undefined {
+  const videoPath = options.demoBackupVideoPath ?? environment.FORGEPROOF_DEMO_BACKUP_VIDEO;
+  const sidecarPath = options.demoBackupSidecarPath ?? environment.FORGEPROOF_DEMO_BACKUP_SIDECAR;
+  if (!videoPath && !sidecarPath) return undefined;
+  if (typeof videoPath !== "string" || videoPath.trim() === "" ||
+      typeof sidecarPath !== "string" || sidecarPath.trim() === "") {
+    throw new TypeError(
+      "FORGEPROOF_DEMO_BACKUP_VIDEO and FORGEPROOF_DEMO_BACKUP_SIDECAR must be configured together"
+    );
+  }
+  return { videoPath: resolve(videoPath), sidecarPath: resolve(sidecarPath) };
 }
 
 function defaultStateDir(environment: NodeJS.ProcessEnv): string {
@@ -143,6 +165,7 @@ export function resolveRuntimeOptions(
   const sourceLockPath = resolve(
     options.sourceLockPath ?? environment.FORGEPROOF_SOURCE_LOCK ?? join(repoRoot, "SOURCE_LOCK.json")
   );
+  const demoBackup = resolveDemoBackup(options, environment);
 
   return {
     repoRoot,
@@ -153,6 +176,7 @@ export function resolveRuntimeOptions(
     port: portFrom(options.port ?? environment.FORGEPROOF_PORT),
     runSource,
     sourceLockPath,
+    ...(demoBackup ? { demoBackup } : {}),
     ...(bppUrl && bppTeamToken ? { bppUrl, bppTeamToken } : {}),
     ...(projectionTargetBaseUrl && bppTargetProfileKey
       ? { projectionTargetBaseUrl, bppTargetProfileKey }

@@ -3,3 +3,4 @@ export * from "./proof-store.ts";
 export * from "./projection-service.ts";
 export * from "./recorded-run-source.ts";
 export * from "./runtime.ts";
+export * from "./runtime-shell.ts";
