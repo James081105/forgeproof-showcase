@@ -1,12 +1,16 @@
-name: spec-ci
+name: ci
 
 on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  validate:
+  quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,4 +18,36 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck --if-present
       - run: npm test
+      - run: node --test tests/security.test.ts
+      - run: npm audit --audit-level=high
+      - run: node scripts/secret-scan.mjs .
+
+  upstreams:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: source-lock
+        run: node scripts/check-upstreams.mjs --metadata-only --github-output "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.source-lock.outputs.evo_repository }}
+          ref: ${{ steps.source-lock.outputs.evo_revision }}
+          path: .upstreams/evoforge
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.source-lock.outputs.bpp_repository }}
+          ref: ${{ steps.source-lock.outputs.bpp_revision }}
+          path: .upstreams/build-passport
+          persist-credentials: false
+      - run: node scripts/check-upstreams.mjs
+        env:
+          EVOFORGE_DIR: .upstreams/evoforge
+          BPP_DIR: .upstreams/build-passport
