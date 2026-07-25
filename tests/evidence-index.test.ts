@@ -27,6 +27,13 @@ test("evidence hash mismatch fails validation", async () => {
   assert.ok(errors.some((error) => error.includes("sha256 mismatch")));
 });
 
+test("missing evidence hash fails validation", async () => {
+  const index = await loadIndex();
+  delete index.artifacts[0].sha256;
+  const errors = await validateMutation(index);
+  assert.ok(errors.some((error) => error.includes("sha256 is required")));
+});
+
 test("fixture evidence cannot be promoted to real evidence", async () => {
   const index = await loadIndex();
   const entry = index.trackLedger.find((item: { id: string }) => item.id === "TRACK-STEP-06");

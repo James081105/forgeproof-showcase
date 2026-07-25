@@ -65,7 +65,7 @@ node --import tsx --test tests/evidence-index.test.ts
 校验器要求：
 
 - 每个 evidence ref 指向仓库内普通文件，禁止绝对路径、目录和 `..` 逃逸。
-- 每个 evidence artifact 必须有 64 位小写 SHA-256，且与当前字节一致。
+- 每个 evidence artifact 必须有 64 位小写 SHA-256 和显式 `hashMode`。二进制按 `RAW_BYTES`，跨平台文本按 `UTF8_LF` 归一化行尾后计算。
 - `REAL_EVIDENCE` 只能来自 `REAL_RUN`、`HUMAN_ATTESTATION` 或 `OFFICIAL_RECORD`。
 - `OFFLINE_FIXTURE`、`TEST_FIXTURE`、`NON_COMPETITION` 和 `SOURCE_FACT` 不得提升为 `REAL_EVIDENCE`。
 - 真实素材重画、三轮与长跑声明必须具备其全部 `requiredEvidenceTypes`。

@@ -54,7 +54,15 @@ export async function validateEvidenceIndex({ repoRoot, indexPath = resolve(repo
         errors.push(`${artifact.id}: path must identify a file, not a directory`);
         continue;
       }
-      const digest = createHash("sha256").update(await readFile(absolutePath)).digest("hex");
+      const bytes = await readFile(absolutePath);
+      let hashInput;
+      if (artifact.hashMode === "RAW_BYTES") hashInput = bytes;
+      else if (artifact.hashMode === "UTF8_LF") hashInput = Buffer.from(bytes.toString("utf8").replace(/\r\n?/gu, "\n"), "utf8");
+      else {
+        errors.push(`${artifact.id}: hashMode must be RAW_BYTES or UTF8_LF`);
+        continue;
+      }
+      const digest = createHash("sha256").update(hashInput).digest("hex");
       if (digest !== artifact.sha256) errors.push(`${artifact.id}: sha256 mismatch for ${artifact.path}`);
     } catch (error) {
       errors.push(`${artifact.id}: missing or unreadable path ${artifact.path}: ${error.message}`);

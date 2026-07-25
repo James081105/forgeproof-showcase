@@ -29,41 +29,47 @@
       "id": "EV-SOURCE-LOCK",
       "path": "SOURCE_LOCK.json",
       "sha256": "675ad3d09f96d5340ed537b84210b8e8bb85f42d33e833f78a2e22b964a16c8a",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "SOURCE_LOCK"
     },
     {
       "id": "EV-CORE-TEST",
       "path": "tests/core.test.ts",
-      "sha256": "dc1dbc435ae2b48cd7ec24b282806aa6c135bd9ec9fa734c8b9f8b8944507891",
+      "sha256": "ae49b85fe5546207c4e63c9dc463807163bf3227fcf21eb0a3b15dacfdc6be5c",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "OFFLINE_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
     {
       "id": "EV-RUNTIME-FACTORY-TEST",
       "path": "tests/runtime-source-factory.test.ts",
-      "sha256": "70f3c1a291fd60bd9adab75c83fd2ea6a2d0df8889c3ea00050f507cca84dc73",
+      "sha256": "e89216363f4be90c2f4eca4b8177ad0026487d69e27d53bd848bd86624838d84",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "TEST_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
     {
       "id": "EV-RECORDED-SOURCE-TEST",
       "path": "tests/recorded-actual-run-source.test.ts",
-      "sha256": "f07d9547a068fcebdb6322ea19235c4345381fd2abac56e633e3e58609708137",
+      "sha256": "bee0c4999fd732e1dcc72187579c4b4b95a3a60dca991b7365cb8f701462a38c",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "TEST_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
     {
       "id": "EV-RECORDED-BPP-TEST",
       "path": "tests/recorded-bpp-result-e2e.test.ts",
-      "sha256": "b1186e7796561e8f514dc7c72ed7847c7beb4eff648ea378bcd286e5f37918c9",
+      "sha256": "9235309fb2cdb82431ccbd390611eef2a3302ac46269a3a3720fe9dfa0cccf48",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "TEST_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
     {
       "id": "EV-DEMO-EVIDENCE-TEST",
       "path": "tests/demo-evidence.test.ts",
-      "sha256": "978953969152c6ca9f98b9c5817af20ea0ddfac4c9c889aa15251f5e842826f3",
+      "sha256": "60f84ed1fe9dd1b5c22566f4262b42bdcb70a6a57f706c6edca6f4b51a09b62e",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "NON_COMPETITION",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
@@ -71,6 +77,7 @@
       "id": "EV-OFFLINE-DEMO-SIDECAR",
       "path": "evidence/demo/non-competition/offline-fixture-105/forgeproof-offline-fixture-105.json",
       "sha256": "dbe8adb9e59dc0bd80a99ba153787b4b51e4063f17021330cea6a1cf2fa9faba",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "NON_COMPETITION",
       "evidenceType": "DEMO_METADATA"
     },
@@ -78,6 +85,7 @@
       "id": "EV-OFFLINE-DEMO-VIDEO",
       "path": "evidence/demo/non-competition/offline-fixture-105/forgeproof-offline-fixture-105.webm",
       "sha256": "59fbe3a449c533f48bc41b81c4ea0de1fc10be94782ff91dd4578d30d99b86c8",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "NON_COMPETITION",
       "evidenceType": "DEMO_VIDEO"
     },
@@ -85,6 +93,7 @@
       "id": "EV-E2E-CLASSIFICATION",
       "path": "tests/e2e/evidence/README.md",
       "sha256": "88f673183ec327d8334ba4dd7cd39c246d21efac9a5aa7fa17fca6f99dd0b12e",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "NON_COMPETITION",
       "evidenceType": "EVIDENCE_CLASSIFICATION"
     },
@@ -92,13 +101,15 @@
       "id": "EV-RECORDED-FIXTURE-CLASSIFICATION",
       "path": "tests/e2e/evidence/test-fixture/README.md",
       "sha256": "d81a482e859e6c57bd562bce46511191bc5575349495d499e92734261b934671",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "TEST_FIXTURE",
       "evidenceType": "EVIDENCE_CLASSIFICATION"
     },
     {
       "id": "EV-RECORDED-RESILIENCE-TEST",
       "path": "tests/e2e/recorded-resilience.spec.ts",
-      "sha256": "19c518d90475a536a4f96e6d0bce736aea47cd1d5bb2dceb9142aca0f1f3c4c0",
+      "sha256": "5635a66f35befbad774f1f50f8e402d1ee5d6bb610492b0007c49e84513267d7",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "TEST_FIXTURE",
       "evidenceType": "IMPLEMENTATION_TEST"
     },
@@ -106,20 +117,23 @@
       "id": "EV-ORCHESTRATOR-STRESS",
       "path": "evidence/tasks/orchestrator-stress.json",
       "sha256": "1c2aa95a51522d32b485322e285220813958785a0fc8f4a9b74f4d125a83d7fe",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "NON_COMPETITION",
       "evidenceType": "SYNTHETIC_STRESS_REPORT"
     },
     {
       "id": "EV-INDEX-VALIDATOR",
       "path": "scripts/validate-evidence-index.mjs",
-      "sha256": "868055b36e61407ef36d117fcc82bb5db6c08ea8aa1a952a26c7ff2558da211b",
+      "sha256": "94a4d737a65edf4979e6e179086d63ce702e1f548d8b967e4f1573de6385dcc2",
+      "hashMode": "RAW_BYTES",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "VALIDATION_SCRIPT"
     },
     {
       "id": "EV-INDEX-VALIDATOR-TEST",
       "path": "tests/evidence-index.test.ts",
-      "sha256": "e9382b7826fc9bbcec577d09c9bbda58cb2b7ae4b1ecbe69d06e716698b19fc4",
+      "sha256": "9cf87824ce30138aedb7213b5f8b85a8e651ef48509683a9ef40f354d1c50a60",
+      "hashMode": "UTF8_LF",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "IMPLEMENTATION_TEST"
     }
@@ -611,7 +625,7 @@
       {
         "command": "node --import tsx --test tests/evidence-index.test.ts",
         "status": "PASS",
-        "result": "5 passed, 0 failed"
+        "result": "6 passed, 0 failed"
       },
       {
         "command": "npm run typecheck",
@@ -621,7 +635,7 @@
       {
         "command": "npm test",
         "status": "PASS",
-        "result": "141 passed, 0 failed; schema, semantic, and Markdown link checks passed"
+        "result": "142 passed, 0 failed; schema, semantic, and Markdown link checks passed"
       },
       {
         "command": "git diff --check",
@@ -632,6 +646,6 @@
   },
   "integrity": {
     "algorithm": "sha256 of UTF-8 JSON after deleting integrity.indexSha256 and serializing with JSON.stringify(value, null, 2) plus LF",
-    "indexSha256": "3374f3af7a406c40382b5e676e2d4376d9071726f1ba41cfe67fe8edabfa1617"
+    "indexSha256": "46cc8a1cf58c029a641975fc27b1e831334609613400f7f4feb512a5f2006e29"
   }
 }
