@@ -44,6 +44,25 @@ test("runtime shell emits an authoritative source mode without mutating static s
   assert.match(generated, /run_recorded_shell_test/u);
   assert.equal((await readFile(join(sourceRoot, runtimeShellFiles.config), "utf8")), originalConfig);
   assert.equal(staged.config.demoBackup.available, false);
+  assert.equal(staged.config.recordedEvidenceAvailable, false);
+});
+
+test("runtime shell publishes recorded evidence availability only when explicitly enabled", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "forgeproof-runtime-evidence-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const staged = await stageRuntimeShell({
+    sourceRoot,
+    stateDir: root,
+    sourceMode: "OFFLINE_FIXTURE",
+    evidenceClassification: "OFFLINE_FIXTURE",
+    latestRunId: null,
+    recordedEvidenceAvailable: true
+  });
+
+  assert.equal(staged.config.recordedEvidenceAvailable, true);
+  const generated = await readFile(join(staged.shellRoot, runtimeShellFiles.config), "utf8");
+  assert.match(generated, /"recordedEvidenceAvailable":true/u);
 });
 
 test("pre-recorded backup is independently duration/hash bound and remains a TEST_FIXTURE in tests", async (t) => {

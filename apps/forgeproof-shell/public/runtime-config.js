@@ -5,6 +5,7 @@ globalThis.__FORGEPROOF_RUNTIME__ = Object.freeze({
   latestRunId: null,
   requirementCard: null,
   styleReference: null,
+  recordedEvidenceAvailable: false,
   offlineReplay: true,
   demoBackup: Object.freeze({
     available: false,

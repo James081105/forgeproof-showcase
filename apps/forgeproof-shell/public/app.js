@@ -11,6 +11,7 @@ const EVIDENCE_CLASSIFICATION = ["OFFLINE_FIXTURE", "RECORDED_ACTUAL_RUN", "TEST
   : "OFFLINE_FIXTURE";
 const IS_FIXTURE = MODE === "OFFLINE_FIXTURE";
 const IS_RECORDED = MODE === "RECORDED_ACTUAL_RUN";
+const RECORDED_EVIDENCE_AVAILABLE = runtimeConfig.recordedEvidenceAvailable === true;
 const FIXED_RUN_ID = "run_fixture_01";
 const DEFAULT_SLUG = "fixture-proof-shell";
 const REQUEST_TIMEOUT_MS = 5000;
@@ -834,6 +835,12 @@ async function beginPublicResultLoad(slug) {
 
 function demoEvidencePanel(state) {
   if (state.phase === "loaded") return evidenceRunSection(state.data);
+  if (state.phase === "unavailable") {
+    return `<section class="section-block demo-evidence-state" aria-labelledby="demo-evidence-title">
+      <div class="section-header"><div><p class="eyebrow">Durable run evidence</p><h2 id="demo-evidence-title">v4 连续运行日志</h2></div><span class="tag">NOT CONFIGURED</span></div>
+      <div class="section-content"><div class="evidence-chart-empty" role="status">当前服务未安装 v4 日志源；页面不会请求日志 API，也不会使用 Fixture 数据替代。</div></div>
+    </section>`;
+  }
   if (state.phase === "error") {
     const detail = friendlyError("read", state.error);
     return `<section class="section-block demo-evidence-state" aria-labelledby="demo-evidence-title">
@@ -857,6 +864,10 @@ async function fetchRecordedEvidenceSummary() {
 
 async function beginDemoLoad() {
   const generation = ++renderGeneration;
+  if (!RECORDED_EVIDENCE_AVAILABLE) {
+    renderDemo({ phase: "unavailable" });
+    return;
+  }
   renderDemo({ phase: "loading" });
   try {
     const evidence = await fetchRecordedEvidenceSummary();

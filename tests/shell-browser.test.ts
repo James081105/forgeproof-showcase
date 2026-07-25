@@ -11,6 +11,7 @@ interface ShellHooks {
   normalizeEvidenceRun(data: unknown): unknown;
   evidenceRunSection(data: unknown): string;
   fetchRecordedEvidenceSummary(): Promise<unknown>;
+  beginDemoLoad(): Promise<void>;
   demoEvidencePanel(state: Record<string, unknown>): string;
 }
 
@@ -42,7 +43,13 @@ async function createHarness(publicData: Record<string, unknown>, runtimeConfig?
       });
     },
     document: {
-      querySelector(selector: string) { return selector === "#app" ? app : null; },
+      querySelector(selector: string) {
+        if (selector === "#app") return app;
+        if (["#demo-reset", "#reset-state", "#reset-error"].includes(selector)) {
+          return { addEventListener() {}, disabled: false, textContent: "" };
+        }
+        return null;
+      },
       addEventListener() {},
       body: { append() {} },
       createElement() { return { className: "", textContent: "", remove() {} }; }
@@ -68,7 +75,7 @@ async function createHarness(publicData: Record<string, unknown>, runtimeConfig?
       setTimeout
     }
   };
-  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult, normalizeEvidenceRun, evidenceRunSection, fetchRecordedEvidenceSummary, demoEvidencePanel };`, context);
+  vm.runInNewContext(`${withoutInitialRender}\n;globalThis.__shellHooks = { routeFor, beginPublicResultLoad, normalizeOfflinePublicResult, normalizeEvidenceRun, evidenceRunSection, fetchRecordedEvidenceSummary, beginDemoLoad, demoEvidencePanel };`, context);
   return {
     app,
     hooks: context.__shellHooks as ShellHooks,
@@ -227,7 +234,10 @@ test("demo loads rejected v4 summary directly without requiring RecordedActualRu
     logTail: [{ seq: 297, kind: "RECOVERY", message: "PID changed" }],
     downloads: [{ label: "events", kind: "JSONL", url: "/api/forgeproof/recorded-run/events?tail=500" }]
   };
-  const harness = await createHarness(summary);
+  const harness = await createHarness(summary, {
+    schemaVersion: "forgeproof.runtime-config.v1",
+    recordedEvidenceAvailable: true
+  });
   const evidence = await harness.hooks.fetchRecordedEvidenceSummary();
   const html = harness.hooks.demoEvidencePanel({ phase: "loaded", data: evidence });
 
@@ -237,6 +247,16 @@ test("demo loads rejected v4 summary directly without requiring RecordedActualRu
   assert.match(html, /CONVERTER REJECTED/u);
   assert.match(html, /\/api\/forgeproof\/recorded-run\/events\?tail=500/u);
   assert.doesNotMatch(html, /OFFLINE_FIXTURE 强制|Fixture 数据/u);
+});
+
+test("demo skips the recorded evidence API when no evidence source is installed", async () => {
+  const harness = await createHarness({});
+  await harness.hooks.beginDemoLoad();
+
+  assert.deepEqual(harness.requests, []);
+  assert.match(harness.app.innerHTML, /NOT CONFIGURED/u);
+  assert.match(harness.app.innerHTML, /role="status"/u);
+  assert.doesNotMatch(harness.hooks.demoEvidencePanel({ phase: "unavailable" }), /role="alert"/u);
 });
 
 test("demo evidence failure is explicit and never substitutes fixture facts", async () => {

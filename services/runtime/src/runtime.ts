@@ -159,6 +159,7 @@ export class ForgeProofRuntime {
             ? "TEST_FIXTURE"
             : "RECORDED_ACTUAL_RUN",
       latestRunId,
+      recordedEvidenceAvailable: built.recordedEvidenceSource !== undefined,
       ...(latestManifest ? {
         requirementCard: latestManifest.input.requirementCard,
         styleReference: latestManifest.input.styleReference

@@ -21,6 +21,7 @@ export interface RuntimeShellInput {
   latestRunId: string | null;
   requirementCard?: string;
   styleReference?: string;
+  recordedEvidenceAvailable?: boolean;
   backup?: RuntimeShellBackupInput;
 }
 
@@ -31,6 +32,7 @@ export interface RuntimeShellConfig {
   latestRunId: string | null;
   requirementCard: string | null;
   styleReference: string | null;
+  recordedEvidenceAvailable: boolean;
   offlineReplay: true;
   demoBackup: {
     available: boolean;
@@ -223,6 +225,7 @@ export async function stageRuntimeShell(input: RuntimeShellInput): Promise<{
     latestRunId: input.latestRunId,
     requirementCard: input.requirementCard ?? null,
     styleReference: input.styleReference ?? null,
+    recordedEvidenceAvailable: input.recordedEvidenceAvailable === true,
     offlineReplay: true,
     demoBackup
   };
