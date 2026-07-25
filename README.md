@@ -31,8 +31,8 @@ flowchart LR
 
 本仓库是一份实施级融合规范，不把规划写成已完成事实。
 
-- 当前事实是 EvoForge 状态链仍在开发，尚不存在可供 ForgeProof 固定的完成分支；12 状态、真实三轮、ACCEPT、素材重画、代码修复和 60 分钟长跑均保持 `UNPROVEN`。
-- 当前可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`，其 README 自述为 Candidate，只用于冻结接口形状，不作为赛道完成证据。
+- EvoForge 开发基线仍为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；2026-07-25 最新观察到的候选提交为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。该提交自己的 README 仍标记 `Candidate`，只实现 8/12 状态，`ACCEPT` 不可表示且 11 个浏览器 Gate 为 `UNAVAILABLE`，因此不是完成 SHA。
+- 候选提交增加了一次真实 `step-explore` 录屏关键帧验证摘要，但原始 `evidence/` 被排除且当前 checkout 中不存在，无法由 ForgeProof 重算。真实三轮、ACCEPT、素材重画、完整代码修复和 60 分钟长跑继续保持 `UNPROVEN`。
 - ForgeProof 当前进入 Phase A：使用明确标记的 `OFFLINE_FIXTURE` 实现 Manifest、Validator、BPP Projector、统一 Shell、outbox 和测试。
 - EvoForge 状态链完成并固定真实 SHA 后进入 Phase B：只新增 `LiveEvoRunSource` 和真实事件映射，不重写 Phase A 模块。
 - BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，融合方案只复用可靠的 `http_json_metric_v1`，不虚构 BPP 浏览器执行能力。
@@ -81,4 +81,4 @@ documents/
 
 ForgeProof 通过 `EVOFORGE_DIR`、`BPP_DIR` 和 Adapter/API 边界连接上游；多 Agent 的 branch/worktree 仍属于 ForgeProof，不创建第三个产品仓库。最终是否把上游以 subtree、submodule 或独立服务打包，等待官方书面规则确认，但不会改变 ForgeProof 的主仓库地位，也不会重写或伪造原始历史。
 
-机器可读的来源状态见 [`SOURCE_LOCK.json`](SOURCE_LOCK.json)。当前开发基线固定为 `a47168bf074e48964b9cf95065661c1385c4d5b4`，`completionRevision: null` 会阻止发布态 Claim；状态链完成后必须把完成提交另行写入 `completionRevision`，切换 Live Source 并重新运行全部 Gate，不能覆盖或重命名开发基线来冒充完成提交。
+机器可读的来源状态见 [`SOURCE_LOCK.json`](SOURCE_LOCK.json)。`developmentRevision` 保留最初开发基线，`observedReferenceRevision` 记录最新审计候选，二者均不等于完成声明；`completionRevision: null` 会阻止发布态 Claim。状态链完成后必须把通过全部上游 Gate 的提交另行写入 `completionRevision`，切换 Live Source 并重新运行全部 Gate，不能覆盖或重命名开发基线来冒充完成提交。

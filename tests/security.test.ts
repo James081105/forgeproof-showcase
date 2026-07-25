@@ -107,6 +107,7 @@ test("secret scan distinguishes runtime lease tokens from hardcoded string value
   assert.deepEqual(scanText("lease.ts", [
     "interface Lease { token: string }",
     "const lease = { token: randomUUID() };",
+    'const headers = { "x-bpp-token": this.#teamToken };',
     "function renew(token: string) { return token; }"
   ].join("\n")), []);
   assert.equal(scanText("browser.js", `const ${secretName} = ${JSON.stringify(hardcodedValue)};`).length, 1);
@@ -119,14 +120,15 @@ test("the repository passes its own secret scan", async () => {
 });
 
 test("source lock keeps Phase A available while an unpinned completion blocks Phase B", () => {
-  const revision = "a".repeat(40);
+  const developmentRevision = "a".repeat(40);
+  const observedRevision = "c".repeat(40);
   const lock = validateSourceLock({
     schemaVersion: "forgeproof.source-lock.v1",
     sources: {
       evoforge: {
         repository: "https://github.com/example/evoforge",
-        observedReferenceRevision: revision,
-        developmentRevision: revision,
+        observedReferenceRevision: observedRevision,
+        developmentRevision,
         completionRevision: null
       },
       buildPassportPro: {
@@ -136,16 +138,17 @@ test("source lock keeps Phase A available while an unpinned completion blocks Ph
     }
   });
   assert.equal(lock.phaseBBlocked, true);
-  assert.equal(lock.evoDevelopmentRevision, revision);
+  assert.equal(lock.evoDevelopmentRevision, developmentRevision);
+  assert.equal(lock.evoObservedRevision, observedRevision);
 });
 
-test("source lock rejects EvoForge development SHA drift", () => {
+test("source lock rejects a malformed observed EvoForge revision", () => {
   assert.throws(() => validateSourceLock({
     schemaVersion: "forgeproof.source-lock.v1",
     sources: {
       evoforge: {
         repository: "https://github.com/example/evoforge",
-        observedReferenceRevision: "a".repeat(40),
+        observedReferenceRevision: "not-a-git-sha",
         developmentRevision: "c".repeat(40),
         completionRevision: null
       },
@@ -154,7 +157,7 @@ test("source lock rejects EvoForge development SHA drift", () => {
         integrationTargetRevision: "b".repeat(40)
       }
     }
-  }), /development and observed revisions differ/);
+  }), /observedReferenceRevision must be a lowercase 40-character Git SHA/);
 });
 
 test("upstream checkout verifies directory identity, origin, and exact HEAD", async (context) => {

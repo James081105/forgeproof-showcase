@@ -58,13 +58,16 @@ assert.equal(
   "8e83fa9dda72b5a509b39457155eac45da4cebcb"
 );
 assert.equal(sourceLock.primaryRepository, "https://github.com/AdventureX-Ciallo/forgeproof");
-assert.match(sourceLock.sources.evoforge.developmentRevision, /^[0-9a-f]{40}$/);
 assert.equal(
   sourceLock.sources.evoforge.developmentRevision,
-  sourceLock.sources.evoforge.observedReferenceRevision
+  "a47168bf074e48964b9cf95065661c1385c4d5b4"
+);
+assert.equal(
+  sourceLock.sources.evoforge.observedReferenceRevision,
+  "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902"
 );
 assert.equal(sourceLock.sources.evoforge.completionRevision, null);
-assert.equal(sourceLock.sources.evoforge.implementationStatus, "STATE_CHAIN_IN_PROGRESS");
+assert.equal(sourceLock.sources.evoforge.implementationStatus, "CANDIDATE_8_OF_12");
 assert.equal(sourceLock.truthBoundary.currentIntegrationMode, "OFFLINE_FIXTURE");
 
 const markdownFiles = [

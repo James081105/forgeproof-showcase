@@ -5,10 +5,10 @@
   "sources": {
     "evoforge": {
       "repository": "https://github.com/AdventureX-Ciallo/evoforge-q4",
-      "observedReferenceRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+      "observedReferenceRevision": "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902",
       "developmentRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
       "completionRevision": null,
-      "implementationStatus": "STATE_CHAIN_IN_PROGRESS",
+      "implementationStatus": "CANDIDATE_8_OF_12",
       "releaseStatus": "BLOCKED_UNTIL_LIVE_GATES_PASS"
     },
     "buildPassportPro": {
@@ -19,7 +19,7 @@
   },
   "truthBoundary": {
     "currentIntegrationMode": "OFFLINE_FIXTURE",
-    "planningAssumption": "EvoForge state-chain work is in progress; ForgeProof may build only integration components that do not require a live completed run.",
+    "planningAssumption": "EvoForge f7f0259 is the latest observed Candidate, but ACCEPT remains non-representable and live release gates are unavailable; ForgeProof may build only integration components that do not require a completed live run.",
     "requiredBeforeRelease": [
       "Pin a real EvoForge completion revision",
       "Switch FORGEPROOF_RUN_SOURCE from fixture to live",

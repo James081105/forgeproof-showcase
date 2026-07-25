@@ -31,7 +31,7 @@ const DIRECT_RULES = [
 ];
 
 const SECRET_NAME = "(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key|password|passwd|pwd|secret|token)";
-const ASSIGNED_VALUE = "(?:[\\\"'][^\\\"'\\r\\n]*[\\\"']|`[^`\\r\\n]*`|\\$\\{[^}\\r\\n]+\\}|<[^>\\r\\n]+>|\\{\\{[^}\\r\\n]+\\}\\}|[A-Za-z0-9_./+~${}():=-]+)";
+const ASSIGNED_VALUE = "(?:[\\\"'][^\\\"'\\r\\n]*[\\\"']|`[^`\\r\\n]*`|\\$\\{[^}\\r\\n]+\\}|<[^>\\r\\n]+>|\\{\\{[^}\\r\\n]+\\}\\}|[A-Za-z0-9_./#+~${}():=-]+)";
 const SECRET_ASSIGNMENT = new RegExp(
   `(?:["']?\\b${SECRET_NAME}\\b["']?)\\s*(?:=|:)\\s*(${ASSIGNED_VALUE})`,
   "gi"
@@ -85,7 +85,7 @@ function isCodeExpression(relativePath, value) {
   }
   if (/^[A-Za-z_$][\w$]*\([^\r\n]*\)[,;]?$/u.test(normalized)) return true;
   const expression = normalized.replace(/[,;):]*$/u, "");
-  return /^(?:[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*|!?\.[A-Za-z_$][\w$]*)+)$/u.test(expression);
+  return /^(?:[A-Za-z_$][\w$]*)(?:\??\.(?:#?[A-Za-z_$][\w$]*))*$/u.test(expression);
 }
 
 function isLocalEndpoint(value) {

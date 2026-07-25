@@ -5,10 +5,10 @@
 | 来源 | URL | 本方案使用方式 |
 |---|---|---|
 | ForgeProof | https://github.com/AdventureX-Ciallo/forgeproof | 统一开发与最终提交主仓库 |
-| EvoForge | https://github.com/AdventureX-Ciallo/evoforge-q4 | 状态链上游仍在开发；当前开发基线为 `a47168bf074e48964b9cf95065661c1385c4d5b4` |
+| EvoForge | https://github.com/AdventureX-Ciallo/evoforge-q4 | 开发基线为 `a47168bf074e48964b9cf95065661c1385c4d5b4`；最新审计候选为 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902` |
 | Build Passport Pro | https://github.com/AdventureX-Ciallo/build-passport-pro | 冻结基线 `8e83fa9dda72b5a509b39457155eac45da4cebcb` |
 
-当前本地可读 EvoForge reference 为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。其 README 自述为 Candidate，状态链仍在开发，因此本规范不会把该 reference 当成完成态证据，也不假设另有一个未固定的完成分支。Phase A 使用 Fixture 实现稳定融合边界；Phase B 才固定真实完成 SHA。
+当前本地 checkout 已快进到 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902`。该提交自己的 README 明确写明 Candidate、8/12 状态、INGEST/DECOMPOSE 未实现、`ACCEPT` 不可表示、11 个 Gate 为 `UNAVAILABLE`；主链仍是单轮。仓库中的真实模型验证只保留脱敏摘要，原始 `evidence/` 不在 checkout 中，因此不能作为 ForgeProof 可重算证据。本规范将其记录为 `observedReferenceRevision`，保留原 `developmentRevision`，并继续令 `completionRevision` 为 `null`。Phase A 使用 Fixture 实现稳定融合边界；Phase B 才固定真实完成 SHA。
 
 开发期间三个仓库保持相邻 checkout，通过目录和 API 边界连接。最终打包形式等待官方确认，但 ForgeProof 始终是统一主仓库。
 
@@ -33,8 +33,8 @@
 
 发布前执行：
 
-1. 状态链开发期间使用 `developmentRevision` 中的 40 位 SHA 做可重复接口测试；当前为 `a47168bf074e48964b9cf95065661c1385c4d5b4`。
-2. 发布前将 `completionRevision: null` 替换为 40 位真实完成 SHA。
+1. 保留 `developmentRevision` 作为原始开发基线，并用 `observedReferenceRevision` 固定每次审计的最新候选；候选不得自动升级为完成态。
+2. 发布前仅在 12 状态、真实多轮、ACCEPT/ESCALATE 和全部上游 Gate 可复验后，将 `completionRevision: null` 替换为对应 40 位 SHA。
 3. 校验对应 commit 可从远端读取。
 4. 运行两仓原测试。
 5. 用真实 Run 生成 Manifest 和 Proof。

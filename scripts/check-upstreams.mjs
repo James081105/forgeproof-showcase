@@ -39,15 +39,13 @@ export function validateSourceLock(lock) {
 
   const developmentRevision = assertSha(evo.developmentRevision, "evoforge.developmentRevision");
   const observedRevision = assertSha(evo.observedReferenceRevision, "evoforge.observedReferenceRevision");
-  if (developmentRevision !== observedRevision) {
-    throw new Error("EvoForge development and observed revisions differ");
-  }
   const completionRevision = evo.completionRevision;
   if (completionRevision !== null) assertSha(completionRevision, "evoforge.completionRevision");
 
   return {
     evoRepository: repositorySlug(evo.repository, "evoforge.repository"),
     evoDevelopmentRevision: developmentRevision,
+    evoObservedRevision: observedRevision,
     evoCompletionRevision: completionRevision,
     bppRepository: repositorySlug(bpp.repository, "buildPassportPro.repository"),
     bppRevision: assertSha(bpp.integrationTargetRevision, "buildPassportPro.integrationTargetRevision"),
@@ -137,7 +135,7 @@ function parseArguments(args) {
 async function writeGithubOutput(outputPath, lock) {
   const values = [
     `evo_repository=${lock.evoRepository}`,
-    `evo_revision=${lock.evoCompletionRevision ?? lock.evoDevelopmentRevision}`,
+    `evo_revision=${lock.evoCompletionRevision ?? lock.evoObservedRevision}`,
     `bpp_repository=${lock.bppRepository}`,
     `bpp_revision=${lock.bppRevision}`
   ];
@@ -152,12 +150,16 @@ async function main() {
   if (!options.metadataOnly) {
     const evoDir = path.resolve(options.root, process.env.EVOFORGE_DIR ?? "../evoforge-q4");
     const bppDir = path.resolve(options.root, process.env.BPP_DIR ?? "../build-passport");
-    const evoRequiredRevision = lock.evoCompletionRevision ?? lock.evoDevelopmentRevision;
+    const evoRequiredRevision = lock.evoCompletionRevision ?? lock.evoObservedRevision;
+    const evoAdditionalRevisions = [...new Set([
+      lock.evoDevelopmentRevision,
+      lock.evoObservedRevision
+    ])].filter((revision) => revision !== evoRequiredRevision);
     await verifyCheckout(evoDir, {
       label: "EvoForge",
       repository: lock.evoRepository,
       requiredRevision: evoRequiredRevision,
-      additionalRevisions: lock.evoCompletionRevision ? [lock.evoDevelopmentRevision] : []
+      additionalRevisions: evoAdditionalRevisions
     });
     await verifyCheckout(bppDir, {
       label: "Build Passport Pro",
