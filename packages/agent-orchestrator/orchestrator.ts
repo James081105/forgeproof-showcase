@@ -264,6 +264,15 @@ export class AgentOrchestrator {
     const node = this.#requireActiveLease(taskId, token);
     const validated = validateAgentResult(result);
     this.#validateResultAgainstTask(node, validated);
+    const availableForResult = this.totalTokenBudget
+      - this.#spentTokens
+      - (this.#reservedTokens - node.reservedTokens);
+    if (validated.usage.totalTokens > availableForResult) {
+      throw new OrchestratorError(
+        "BUDGET_EXHAUSTED",
+        `Result for task ${taskId} would exceed the global token budget`,
+      );
+    }
 
     const fencingToken = node.lease!.fencingToken;
     node.result = validated;
