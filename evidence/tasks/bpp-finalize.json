@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "forgeproof.task-result.v1",
+  "taskId": "bpp-finalize",
+  "baseSha": "f97e77c94cf0c4beb25d834c6b30aa1b1c032761",
+  "branch": "codex/bpp-finalize",
+  "provider": "codex",
+  "reportedModel": "gpt-5.6-sol",
+  "startedAt": "2026-07-25T13:38:00.000Z",
+  "completedAt": "2026-07-25T13:46:59.487Z",
+  "filesRead": [
+    "AGENTS.md",
+    "README.md",
+    "SOURCE_LOCK.json",
+    "docs/00-scope-and-assumptions.md",
+    "docs/07-five-hour-runbook.md",
+    "docs/08-testing-and-acceptance.md",
+    "packages/evo-adapter/src/recorded-bundle.ts",
+    "packages/evo-adapter/src/recorded-actual-run-source.ts",
+    "services/bpp-sync/bpp-api.ts",
+    "services/bpp-sync/journal.ts",
+    "services/bpp-sync/projector.ts",
+    "services/runtime/src/config.ts",
+    "services/runtime/src/projection-service.ts",
+    "services/runtime/src/runtime.ts",
+    "tests/recorded-bpp-result-e2e.test.ts"
+  ],
+  "filesChanged": [
+    ".env.example",
+    "package.json",
+    "docs/12-recorded-bpp-production.md",
+    "services/runtime/src/index.ts",
+    "services/runtime/src/recorded-production.ts",
+    "services/runtime/src/recorded-production-cli.ts",
+    "tests/recorded-production.test.ts",
+    "evidence/tasks/bpp-finalize.json"
+  ],
+  "commands": [
+    "git worktree add -b codex/bpp-finalize E:/documents/forgeproof-worktrees/bpp-finalize f97e77c94cf0c4beb25d834c6b30aa1b1c032761",
+    "npm ci",
+    "npm run typecheck",
+    "npm test",
+    "npm run build",
+    "npm run test:e2e",
+    "npm run scan:secrets",
+    "node --import tsx --test tests/recorded-production.test.ts tests/recorded-bpp-result-e2e.test.ts",
+    "npm run forgeproof:recorded:verify",
+    "git diff --check"
+  ],
+  "testResults": [
+    {
+      "command": "npm run typecheck",
+      "status": "PASS"
+    },
+    {
+      "command": "npm test",
+      "status": "PASS",
+      "summary": "Specification checks and 139 unit/integration tests passed. Recorded BPP behavior used TEST_FIXTURE only."
+    },
+    {
+      "command": "node --import tsx --test tests/recorded-production.test.ts tests/recorded-bpp-result-e2e.test.ts",
+      "status": "PASS",
+      "summary": "4 targeted tests passed: frozen BPP pin, production environment gates, TEST_FIXTURE refusal, initial projection, exact replay, one-shot 5xx restart recovery, one Snapshot, owner result and public Snapshot APIs."
+    },
+    {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "summary": "8 Playwright tests passed on desktop/mobile; 4 formal recorded-capture cases skipped because no real Recorded Actual Run bundle was supplied."
+    },
+    {
+      "command": "npm run build",
+      "status": "PASS"
+    },
+    {
+      "command": "npm run scan:secrets",
+      "status": "PASS",
+      "summary": "150 text files and 19 evidence binaries inspected; zero findings and zero opaque evidence files."
+    },
+    {
+      "command": "npm run forgeproof:recorded:verify",
+      "status": "EXPECTED_BLOCK",
+      "summary": "Production command failed closed because SOURCE_LOCK.json keeps EvoForge completionRevision null."
+    }
+  ],
+  "evidencePaths": [
+    "tests/recorded-bpp-result-e2e.test.ts",
+    "tests/recorded-production.test.ts",
+    "tests/e2e/evidence/test-fixture/recorded-resilience/",
+    "docs/12-recorded-bpp-production.md",
+    "evidence/tasks/bpp-finalize.json"
+  ],
+  "risks": [
+    "No real Recorded Actual Run bundle was supplied; TEST_FIXTURE results prove behavior only and are not release evidence.",
+    "SOURCE_LOCK.json has completionRevision null, so recorded production remains blocked by design.",
+    "BPP API reachability with real server credentials and formal recorded 105-second capture remain unexecuted.",
+    "The adjacent BPP checkout was verified clean and detached at 8e83fa9dda72b5a509b39457155eac45da4cebcb."
+  ],
+  "outputHash": "ee42f645bc605182140e745e8b6229c8b9d656a479e84072e4d4992308538896"
+}

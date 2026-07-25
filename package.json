@@ -26,7 +26,9 @@
     "forgeproof:verify": "npm run verify",
     "forgeproof:reset": "node --import tsx services/runtime/src/cli.ts reset",
     "forgeproof:dev": "node --import tsx services/runtime/src/cli.ts dev",
-    "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo"
+    "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo",
+    "forgeproof:recorded:verify": "node --import tsx services/runtime/src/recorded-production-cli.ts verify",
+    "forgeproof:recorded": "node --import tsx services/runtime/src/recorded-production-cli.ts serve"
   },
   "engines": {
     "node": ">=24"
