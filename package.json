@@ -9,6 +9,7 @@
     "test:spec": "node scripts/validate-spec.mjs",
     "test:unit": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "node scripts/ci/run-e2e.mjs",
+    "e2e:serve": "node scripts/e2e/run-server.mjs",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/ci/build.mjs",
     "audit:ci": "npm audit --audit-level=high",
