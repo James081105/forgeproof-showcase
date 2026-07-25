@@ -256,42 +256,163 @@ function isEvidenceBinary(relativePath, bytes) {
   return BINARY_EXTENSIONS.has(path.extname(relativePath).toLowerCase()) || bytes.includes(0);
 }
 
-function printableText(bytes, encoding) {
-  return bytes
-    .toString(encoding)
+function decodeUtf16(bytes, byteOrder) {
+  let start = 0;
+  if (bytes.length >= 2 &&
+      ((byteOrder === "le" && bytes[0] === 0xff && bytes[1] === 0xfe) ||
+       (byteOrder === "be" && bytes[0] === 0xfe && bytes[1] === 0xff))) {
+    start = 2;
+  }
+  const evenLength = (bytes.length - start) & ~1;
+  const source = bytes.subarray(start, start + evenLength);
+  if (byteOrder === "le") return source.toString("utf16le");
+  const swapped = Buffer.allocUnsafe(source.length);
+  for (let index = 0; index < source.length; index += 2) {
+    swapped[index] = source[index + 1];
+    swapped[index + 1] = source[index];
+  }
+  return swapped.toString("utf16le");
+}
+
+function detectedUtf16ByteOrder(bytes) {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return "le";
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return "be";
+
+  const sampleLength = Math.min(bytes.length & ~1, 4096);
+  const pairs = sampleLength / 2;
+  if (pairs < 4) return null;
+  let evenNuls = 0;
+  let oddNuls = 0;
+  for (let index = 0; index < sampleLength; index += 2) {
+    if (bytes[index] === 0) evenNuls += 1;
+    if (bytes[index + 1] === 0) oddNuls += 1;
+  }
+  if (oddNuls / pairs >= 0.6 && evenNuls / pairs <= 0.1) return "le";
+  if (evenNuls / pairs >= 0.6 && oddNuls / pairs <= 0.1) return "be";
+  return null;
+}
+
+function printableText(text) {
+  return text
     .replace(/[^\u0009\u000a\u000d\u0020-\u007e]+/gu, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
+function decodedTextFileTexts(bytes) {
+  const texts = new Set();
+  const utf8Start = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  texts.add(bytes.subarray(utf8Start).toString("utf8"));
+  const byteOrder = detectedUtf16ByteOrder(bytes);
+  if (byteOrder) texts.add(decodeUtf16(bytes, byteOrder));
+  return [...texts];
+}
+
 function decodedBinaryTexts(bytes) {
   const texts = new Set();
-  for (const encoding of ["latin1", "utf16le"]) {
-    const decoded = printableText(bytes, encoding);
+  for (const decodedText of [
+    bytes.toString("latin1"),
+    decodeUtf16(bytes, "le"),
+    decodeUtf16(bytes, "be")
+  ]) {
+    const decoded = printableText(decodedText);
     if (decoded.length >= 4) texts.add(decoded);
   }
   return [...texts];
 }
 
+function zipExtraCandidates(bytes, label) {
+  const candidates = [];
+  let cursor = 0;
+  let fieldIndex = 0;
+  while (cursor < bytes.length) {
+    if (cursor + 4 > bytes.length) {
+      return { candidates: [{ name: `${label}-raw`, content: bytes }], complete: false };
+    }
+    const size = bytes.readUInt16LE(cursor + 2);
+    const end = cursor + 4 + size;
+    if (end > bytes.length) {
+      return { candidates: [{ name: `${label}-raw`, content: bytes }], complete: false };
+    }
+    if (size > 0) {
+      candidates.push({
+        name: `${label}-${String(fieldIndex + 1).padStart(3, "0")}`,
+        content: bytes.subarray(cursor + 4, end)
+      });
+    }
+    fieldIndex += 1;
+    cursor = end;
+  }
+  return { candidates, complete: true };
+}
+
+function safeArchiveEntryName(name, index) {
+  const fallback = `entry-${String(index + 1).padStart(3, "0")}`;
+  const normalized = name.replaceAll("\\", "/");
+  if (normalized.length === 0 || normalized.length > 240 || normalized.startsWith("/") || normalized.includes("\0")) {
+    return fallback;
+  }
+  const segments = normalized.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return fallback;
+  if (!/^[\u0020-\u007e]+$/u.test(normalized)) return fallback;
+  if (scanText("archive-entry-name", normalized).length > 0) return fallback;
+  return normalized;
+}
+
 function zipEntries(bytes) {
   const entries = [];
-  const minimumEocdOffset = Math.max(0, bytes.length - 65_557);
+  const metadata = [];
+  const minimumEocdOffset = Math.max(0, bytes.length - MAX_ARCHIVE_OUTPUT_BYTES - 65_557);
   let eocd = -1;
   for (let cursor = bytes.length - 22; cursor >= minimumEocdOffset; cursor -= 1) {
-    if (bytes.readUInt32LE(cursor) === 0x06054b50) {
+    if (bytes.readUInt32LE(cursor) !== 0x06054b50) continue;
+    const centralSize = bytes.readUInt32LE(cursor + 12);
+    const centralOffset = bytes.readUInt32LE(cursor + 16);
+    const commentLength = bytes.readUInt16LE(cursor + 20);
+    if (centralOffset + centralSize === cursor && cursor + 22 + commentLength <= bytes.length) {
       eocd = cursor;
       break;
     }
   }
-  if (eocd < 0) return { entries, complete: false };
+  if (eocd < 0) return { entries, metadata, complete: false };
 
+  const diskNumber = bytes.readUInt16LE(eocd + 4);
+  const centralDisk = bytes.readUInt16LE(eocd + 6);
+  const entriesOnDisk = bytes.readUInt16LE(eocd + 8);
   const declaredEntryCount = bytes.readUInt16LE(eocd + 10);
   const entryCount = Math.min(declaredEntryCount, MAX_ARCHIVE_ENTRIES);
-  let complete = declaredEntryCount <= MAX_ARCHIVE_ENTRIES;
-  let cursor = bytes.readUInt32LE(eocd + 16);
+  const centralSize = bytes.readUInt32LE(eocd + 12);
+  const centralOffset = bytes.readUInt32LE(eocd + 16);
+  const centralEnd = centralOffset + centralSize;
+  const archiveCommentLength = bytes.readUInt16LE(eocd + 20);
+  const eocdEnd = eocd + 22 + archiveCommentLength;
+  let complete = declaredEntryCount <= MAX_ARCHIVE_ENTRIES &&
+    diskNumber === 0 && centralDisk === 0 && entriesOnDisk === declaredEntryCount;
+  let cursor = centralOffset;
   let outputBytes = 0;
+  const localRanges = [];
+
+  function addMetadata(name, content) {
+    if (content.length === 0) return;
+    outputBytes += content.length;
+    if (outputBytes > MAX_ARCHIVE_OUTPUT_BYTES) {
+      complete = false;
+      return;
+    }
+    metadata.push({ name, content });
+  }
+
+  function addExtra(prefix, content) {
+    const parsed = zipExtraCandidates(content, prefix);
+    if (!parsed.complete) complete = false;
+    for (const candidate of parsed.candidates) addMetadata(candidate.name, candidate.content);
+  }
+
+  addMetadata("archive-comment", bytes.subarray(eocd + 22, eocdEnd));
+  addMetadata("trailing-slack", bytes.subarray(eocdEnd));
+
   for (let index = 0; index < entryCount; index += 1) {
-    if (cursor + 46 > bytes.length || bytes.readUInt32LE(cursor) !== 0x02014b50) {
+    if (cursor + 46 > centralEnd || bytes.readUInt32LE(cursor) !== 0x02014b50) {
       complete = false;
       break;
     }
@@ -304,10 +425,22 @@ function zipEntries(bytes) {
     const commentLength = bytes.readUInt16LE(cursor + 32);
     const localOffset = bytes.readUInt32LE(cursor + 42);
     const nameEnd = cursor + 46 + fileNameLength;
-    const name = bytes.subarray(cursor + 46, Math.min(nameEnd, bytes.length)).toString("utf8");
-    cursor = nameEnd + extraLength + commentLength;
+    const extraEnd = nameEnd + extraLength;
+    const commentEnd = extraEnd + commentLength;
+    if (commentEnd > centralEnd) {
+      complete = false;
+      break;
+    }
+    const centralNameBytes = bytes.subarray(cursor + 46, nameEnd);
+    const centralExtra = bytes.subarray(nameEnd, extraEnd);
+    const entryComment = bytes.subarray(extraEnd, commentEnd);
+    const decodedName = centralNameBytes.toString((flags & 0x800) !== 0 ? "utf8" : "latin1");
+    const entryLabel = `entry-${String(index + 1).padStart(3, "0")}`;
+    addMetadata(`${entryLabel}-central-name`, centralNameBytes);
+    addExtra(`${entryLabel}-central-extra`, centralExtra);
+    addMetadata(`${entryLabel}-comment`, entryComment);
+    cursor = commentEnd;
 
-    if (name.endsWith("/")) continue;
     if ((flags & 1) !== 0 || uncompressedSize > MAX_ARCHIVE_OUTPUT_BYTES) {
       complete = false;
       continue;
@@ -316,14 +449,30 @@ function zipEntries(bytes) {
       complete = false;
       continue;
     }
+    const localFlags = bytes.readUInt16LE(localOffset + 6);
+    const localMethod = bytes.readUInt16LE(localOffset + 8);
     const localNameLength = bytes.readUInt16LE(localOffset + 26);
     const localExtraLength = bytes.readUInt16LE(localOffset + 28);
-    const start = localOffset + 30 + localNameLength + localExtraLength;
-    const end = start + compressedSize;
-    if (end > bytes.length) {
+    const localNameStart = localOffset + 30;
+    const localNameEnd = localNameStart + localNameLength;
+    const localExtraEnd = localNameEnd + localExtraLength;
+    if (localExtraEnd > centralOffset) {
       complete = false;
       continue;
     }
+    const localNameBytes = bytes.subarray(localNameStart, localNameEnd);
+    addMetadata(`${entryLabel}-local-name`, localNameBytes);
+    addExtra(`${entryLabel}-local-extra`, bytes.subarray(localNameEnd, localExtraEnd));
+    if (!localNameBytes.equals(centralNameBytes) || localMethod !== method || (localFlags & 0x801) !== (flags & 0x801)) {
+      complete = false;
+    }
+    const start = localExtraEnd;
+    const end = start + compressedSize;
+    if (end > centralOffset) {
+      complete = false;
+      continue;
+    }
+    localRanges.push({ start: localOffset, end });
 
     try {
       const compressed = bytes.subarray(start, end);
@@ -341,13 +490,30 @@ function zipEntries(bytes) {
         complete = false;
         break;
       }
-      entries.push({ name, content });
+      if (!decodedName.endsWith("/")) {
+        entries.push({ name: safeArchiveEntryName(decodedName, index), content });
+      }
     } catch {
       complete = false;
       continue;
     }
   }
-  return { entries, complete };
+  if (cursor !== centralEnd) complete = false;
+
+  localRanges.sort((left, right) => left.start - right.start || left.end - right.end);
+  let coveredUntil = 0;
+  let gapIndex = 0;
+  for (const range of localRanges) {
+    if (range.start < coveredUntil) complete = false;
+    if (range.start > coveredUntil) {
+      addMetadata(`local-gap-${String(++gapIndex).padStart(3, "0")}`, bytes.subarray(coveredUntil, range.start));
+    }
+    coveredUntil = Math.max(coveredUntil, range.end);
+  }
+  if (coveredUntil < centralOffset) {
+    addMetadata(`local-gap-${String(++gapIndex).padStart(3, "0")}`, bytes.subarray(coveredUntil, centralOffset));
+  }
+  return { entries, metadata, complete };
 }
 
 function scanEvidenceBinary(relativePath, bytes) {
@@ -368,6 +534,9 @@ function scanEvidenceBinary(relativePath, bytes) {
     const archive = zipEntries(bytes);
     for (const entry of archive.entries) {
       candidates.push({ path: `${relativePath}!/${entry.name}`, bytes: entry.content });
+    }
+    for (const metadata of archive.metadata) {
+      candidates.push({ path: `${relativePath}!/__metadata/${metadata.name}`, bytes: metadata.content });
     }
     if (!archive.complete) {
       archiveFindings.push({ ruleId: "UNSCANNED_EVIDENCE_ARCHIVE", path: relativePath, line: 1 });
@@ -426,7 +595,9 @@ export async function scanTree(rootPath) {
       continue;
     }
     filesScanned += 1;
-    findings.push(...scanText(relativePath, bytes.toString("utf8")));
+    for (const text of decodedTextFileTexts(bytes)) {
+      findings.push(...scanText(relativePath, text));
+    }
   }
   findings.sort((left, right) =>
     compareText(left.path, right.path) ||

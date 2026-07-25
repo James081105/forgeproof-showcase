@@ -24,6 +24,83 @@ async function temporaryDirectory(prefix: string): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), prefix));
 }
 
+function utf16be(value: string): Buffer {
+  const bytes = Buffer.from(value, "utf16le");
+  for (let index = 0; index < bytes.length; index += 2) {
+    const first = bytes[index]!;
+    bytes[index] = bytes[index + 1]!;
+    bytes[index + 1] = first;
+  }
+  return bytes;
+}
+
+function crc32(bytes: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zipExtra(fieldId: number, content: Buffer): Buffer {
+  const header = Buffer.alloc(4);
+  header.writeUInt16LE(fieldId, 0);
+  header.writeUInt16LE(content.length, 2);
+  return Buffer.concat([header, content]);
+}
+
+function metadataZip(value: string): Buffer {
+  const name = Buffer.from(`sk-${"q".repeat(24)}.txt`, "utf8");
+  const content = Buffer.from("benign fixture\n", "utf8");
+  const localExtra = zipExtra(0xcafe, Buffer.from(`BPP_TEAM_TOKEN=${value}`, "utf8"));
+  const centralExtra = zipExtra(0xbeef, Buffer.from(`STEPFUN_API_KEY=${value}`, "utf8"));
+  const entryComment = Buffer.from(`password=${value}`, "utf8");
+  const archiveComment = Buffer.from(`clientSecret=${value}`, "utf8");
+  const trailingSlack = Buffer.from(`authorization=${value}`, "utf8");
+  const checksum = crc32(content);
+
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(0x800, 6);
+  local.writeUInt32LE(checksum, 14);
+  local.writeUInt32LE(content.length, 18);
+  local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  local.writeUInt16LE(localExtra.length, 28);
+
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(0x800, 8);
+  central.writeUInt32LE(checksum, 16);
+  central.writeUInt32LE(content.length, 20);
+  central.writeUInt32LE(content.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt16LE(centralExtra.length, 30);
+  central.writeUInt16LE(entryComment.length, 32);
+
+  const centralOffset = local.length + name.length + localExtra.length + content.length;
+  const centralSize = central.length + name.length + centralExtra.length + entryComment.length;
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(centralOffset, 16);
+  eocd.writeUInt16LE(archiveComment.length, 20);
+
+  return Buffer.concat([
+    local, name, localExtra, content,
+    central, name, centralExtra, entryComment,
+    eocd, archiveComment, trailingSlack
+  ]);
+}
+
 async function createRepository(root: string, slug: string): Promise<string> {
   await mkdir(root, { recursive: true });
   await execFileAsync("git", ["init", "--quiet", root], { windowsHide: true });
@@ -112,6 +189,64 @@ test("secret scan distinguishes runtime lease tokens from hardcoded string value
   ].join("\n")), []);
   assert.equal(scanText("browser.js", `const ${secretName} = ${JSON.stringify(hardcodedValue)};`).length, 1);
   assert.equal(scanText(".env", `${secretName.toUpperCase()}=${"a".repeat(32)}`).length, 1);
+});
+
+test("secret scan decodes bounded UTF-16 text variants outside evidence directories", async (context) => {
+  const root = await temporaryDirectory("forgeproof-secret-utf16-");
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const config = path.join(root, "config");
+  await mkdir(config, { recursive: true });
+  const key = ["BPP", "TEAM", "TOKEN"].join("_");
+  const value = ["utf16", "credential", "fixture", "material"].join("-");
+  const text = `${key}=${value}\n`;
+
+  await writeFile(
+    path.join(config, "bom-le.env"),
+    Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")])
+  );
+  await writeFile(
+    path.join(config, "bom-be.env"),
+    Buffer.concat([Buffer.from([0xfe, 0xff]), utf16be(text)])
+  );
+  await writeFile(path.join(config, "heuristic-le.env"), Buffer.from(text, "utf16le"));
+  await writeFile(path.join(config, "heuristic-be.env"), utf16be(text));
+  await writeFile(path.join(config, "binary-control.dat"), Buffer.from([0, 1, 0, 2, 0, 3, 0, 4]));
+
+  const result = await scanTree(root);
+  assert.deepEqual(result.findings.map((finding: SecretFinding) => finding.path), [
+    "config/bom-be.env",
+    "config/bom-le.env",
+    "config/heuristic-be.env",
+    "config/heuristic-le.env"
+  ]);
+  assert.ok(result.findings.every((finding: SecretFinding) => finding.ruleId === "HARDCODED_SECRET"));
+  assert.equal(JSON.stringify(result).includes(value), false);
+});
+
+test("secret scan covers structured ZIP metadata and trailing slack without leaking filenames", async (context) => {
+  const root = await temporaryDirectory("forgeproof-secret-zip-metadata-");
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const evidence = path.join(root, "evidence");
+  await mkdir(evidence, { recursive: true });
+  const value = ["zip", "metadata", "credential", "fixture"].join("-");
+  const sensitiveName = `sk-${"q".repeat(24)}.txt`;
+  await writeFile(path.join(evidence, "session.trace"), metadataZip(value));
+
+  const result = await scanTree(root);
+  assert.equal(result.evidenceBinariesScanned, 1);
+  assert.equal(result.evidenceBinariesSkipped, 0);
+  assert.deepEqual(result.findings.map((finding: SecretFinding) => finding.path), [
+    "evidence/session.trace!/__metadata/archive-comment",
+    "evidence/session.trace!/__metadata/entry-001-central-extra-001",
+    "evidence/session.trace!/__metadata/entry-001-central-name",
+    "evidence/session.trace!/__metadata/entry-001-comment",
+    "evidence/session.trace!/__metadata/entry-001-local-extra-001",
+    "evidence/session.trace!/__metadata/entry-001-local-name",
+    "evidence/session.trace!/__metadata/trailing-slack"
+  ]);
+  assert.equal(result.findings.some((finding: SecretFinding) => finding.path.includes(sensitiveName)), false);
+  assert.equal(JSON.stringify(result).includes(value), false);
+  assert.equal(JSON.stringify(result).includes(sensitiveName), false);
 });
 
 test("the repository passes its own secret scan", async () => {
