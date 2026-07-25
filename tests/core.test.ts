@@ -66,6 +66,20 @@ test("FixtureRunSource keeps OFFLINE_FIXTURE permanent and one run id across all
   });
 });
 
+test("FixtureRunSource rejects ids outside the Manifest runId contract", async () => {
+  await withFixture(async (root) => {
+    await createManifestFixture(root);
+    const source = new FixtureRunSource({
+      fixtureRoot: root,
+      idFactory: () => "run~fixture"
+    });
+    await assert.rejects(
+      source.startRun({ requirementText: "验证 run id", styleText: "克制" }),
+      (error: unknown) => error instanceof TypeError && error.message === "fixture run id is invalid"
+    );
+  });
+});
+
 test("LiveEvoRunSource fails closed while completionRevision is null", async () => {
   const source = new LiveEvoRunSource(join(import.meta.dirname, "..", "SOURCE_LOCK.json"));
   await assert.rejects(

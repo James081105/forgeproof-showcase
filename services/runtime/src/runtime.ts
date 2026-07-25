@@ -23,6 +23,7 @@ import { PersistentProofStore } from "./proof-store.ts";
 import { PersistentProjectionService } from "./projection-service.ts";
 
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+export const FIXTURE_PUBLIC_SLUG = "fixture-proof-shell";
 
 export class LoopbackAuthorizer implements GatewayAuthorizer {
   authorize(context: AuthorizationContext, _action: AdminAction): boolean {
@@ -58,6 +59,13 @@ export class ForgeProofRuntime {
       runSource: gatewayRunSource,
       proofSource: {
         getProof: (runId) => this.#locked(async () => this.proofStore.getProof(runId) as unknown as GatewayProof)
+      },
+      publicEvidenceSource: {
+        getBySlug: (slug) => this.#locked(async () => {
+          if (slug !== FIXTURE_PUBLIC_SLUG) return null;
+          const runId = await this.runSource.latestRunId();
+          return runId ? { slug, runId } : null;
+        })
       },
       projection: {
         sync: (runId, proof) => this.#locked(() => this.projection.sync(runId, proof)),

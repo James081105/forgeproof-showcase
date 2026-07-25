@@ -23,7 +23,8 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
-const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/u;
+const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
+const LATEST_RUN_FILE = "latest-run.json";
 
 async function atomicWriteJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
@@ -46,6 +47,7 @@ export class FixtureRunSource implements EvoRunSource {
   readonly stateRoot: string | undefined;
   readonly #idFactory: () => string;
   readonly #runs = new Map<string, RunManifest>();
+  #latestRunId: string | undefined;
   #mutationTail: Promise<void> = Promise.resolve();
 
   constructor(options: FixtureRunSourceOptions) {
@@ -96,8 +98,12 @@ export class FixtureRunSource implements EvoRunSource {
         }
       };
 
-      if (this.stateRoot) await atomicWriteJson(this.#manifestPath(runId), manifest);
+      if (this.stateRoot) {
+        await atomicWriteJson(this.#manifestPath(runId), manifest);
+        await atomicWriteJson(join(this.stateRoot, LATEST_RUN_FILE), { runId });
+      }
       this.#runs.set(runId, manifest);
+      this.#latestRunId = runId;
       return {
         runId,
         status: "PREFLIGHT",
@@ -134,12 +140,32 @@ export class FixtureRunSource implements EvoRunSource {
     };
   }
 
+  async latestRunId(): Promise<string | null> {
+    await this.#mutationTail;
+    if (this.#latestRunId) return this.#latestRunId;
+    if (!this.stateRoot) return null;
+    try {
+      const pointer = JSON.parse(
+        await readFile(join(this.stateRoot, LATEST_RUN_FILE), "utf8")
+      ) as { runId?: unknown };
+      if (typeof pointer.runId !== "string" || !RUN_ID_PATTERN.test(pointer.runId)) return null;
+      await this.#loadManifest(pointer.runId);
+      this.#latestRunId = pointer.runId;
+      return pointer.runId;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT" || error instanceof SyntaxError) return null;
+      throw error;
+    }
+  }
+
   async reset(): Promise<void> {
     await this.#serialized(async () => {
       this.#runs.clear();
+      this.#latestRunId = undefined;
       if (!this.stateRoot) return;
       const runsRoot = join(this.stateRoot, "runs");
       await rm(runsRoot, { recursive: true, force: true });
+      await rm(join(this.stateRoot, LATEST_RUN_FILE), { force: true });
       await mkdir(runsRoot, { recursive: true });
     });
   }

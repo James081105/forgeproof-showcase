@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import {
+  FIXTURE_PUBLIC_SLUG,
   LoopbackAuthorizer,
   createForgeProofRuntime,
   type ForgeProofRuntime
@@ -98,6 +99,15 @@ test("persistent Phase A runtime serves one shell and recovers proof plus outbox
   assert.equal(metrics.proof_valid, 1);
   assert.equal(metrics.final_gate_passed, 0);
 
+  const publicResponse = await fetch(`${address.url}/api/forgeproof/public/${FIXTURE_PUBLIC_SLUG}`);
+  assert.equal(publicResponse.status, 200);
+  const publicEvidence = await json(publicResponse);
+  assert.equal(publicEvidence.data.slug, FIXTURE_PUBLIC_SLUG);
+  assert.equal(publicEvidence.data.run.runId, runId);
+  assert.equal(publicEvidence.data.proof.sourceMode, "OFFLINE_FIXTURE");
+  assert.equal(publicEvidence.data.proof.metrics.finalGatePassed, 0);
+  assert.equal(publicEvidence.data.passport, null);
+
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const syncResponse = await fetch(`${address.url}/api/forgeproof/runs/${runId}/sync`, { method: "POST" });
     assert.equal(syncResponse.status, 202);
@@ -127,6 +137,9 @@ test("persistent Phase A runtime serves one shell and recovers proof plus outbox
   assert.equal(recoveredResult.data.proof.manifestHash, persistedProof.manifestHash);
   assert.equal(recoveredResult.data.proof.computedAt, originalComputedAt);
   assert.equal(recoveredResult.data.passport, null);
+  const recoveredPublicResponse = await fetch(`${address.url}/api/forgeproof/public/${FIXTURE_PUBLIC_SLUG}`);
+  assert.equal(recoveredPublicResponse.status, 200);
+  assert.equal((await json(recoveredPublicResponse)).data.run.runId, runId);
   const recoveredJournal = await runtime.projection.journalSnapshot();
   assert.deepEqual(Object.keys(recoveredJournal.outbox).sort(), firstProjectionKeys);
 
@@ -146,6 +159,9 @@ test("persistent Phase A runtime serves one shell and recovers proof plus outbox
       assert.equal(staleResponse.status, 404);
     }
     assert.equal(Object.keys((await runtime.projection.journalSnapshot()).outbox).length, 0);
+    const clearedPublicResponse = await fetch(`${address.url}/api/forgeproof/public/${FIXTURE_PUBLIC_SLUG}`);
+    assert.equal(clearedPublicResponse.status, 404);
+    assert.equal((await json(clearedPublicResponse)).error.code, "PUBLIC_EVIDENCE_NOT_FOUND");
     if (resetNumber < 2) {
       clearedRunIds.push(await createRun(address.url, `reset 隔离验证 ${resetNumber + 1}`));
     }
