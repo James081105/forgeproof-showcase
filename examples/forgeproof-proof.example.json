@@ -8,37 +8,37 @@
   "metrics": {
     "implementedStateCount": 12,
     "successfulPathStateCount": 11,
-    "escalateNegativeCovered": 1,
+    "escalateNegativeCovered": 0,
     "autonomousRounds": 3,
     "unattendedMinutes": 63,
     "humanEventsBetweenRounds": 0,
     "assetRegenerationCount": 1,
     "codeRepairCount": 1,
     "regressionPassCount": 2,
-    "finalGatePassed": 1
+    "finalGatePassed": 0
   },
   "claims": [
     {
       "claimKey": "autonomous_loop",
-      "status": "PASS",
+      "status": "INCOMPLETE",
       "ruleVersion": "1",
       "evidenceRefs": ["round:1", "round:2", "round:3"]
     },
     {
       "claimKey": "multimodal_asset_repair",
-      "status": "PASS",
+      "status": "INCOMPLETE",
       "ruleVersion": "1",
       "evidenceRefs": ["finding_asset", "repair_asset", "reg_asset"]
     },
     {
       "claimKey": "interaction_code_repair",
-      "status": "PASS",
+      "status": "INCOMPLETE",
       "ruleVersion": "1",
       "evidenceRefs": ["finding_button", "repair_button", "reg_button"]
     },
     {
       "claimKey": "long_run_stability",
-      "status": "PASS",
+      "status": "INCOMPLETE",
       "ruleVersion": "1",
       "evidenceRefs": ["cp_1", "cp_2", "recovery_1"]
     }

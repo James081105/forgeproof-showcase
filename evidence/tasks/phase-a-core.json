@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "forgeproof.task-result.v1",
+  "taskId": "phase-a-core",
+  "baseSha": "ffe6798a44874a6c155e60d80e5c8fb1f38f0017",
+  "branch": "codex/phase-a-core",
+  "provider": "codex",
+  "reportedModel": "gpt-5.6-sol",
+  "startedAt": "2026-07-25T06:34:40.000Z",
+  "completedAt": "2026-07-25T07:06:42.758Z",
+  "filesRead": [
+    "AGENTS.md",
+    "README.md",
+    "SOURCE_LOCK.json",
+    "docs/00-scope-and-assumptions.md",
+    "docs/02-system-architecture.md",
+    "docs/03-data-contract-and-proof.md",
+    "docs/04-api-integration.md",
+    "docs/07-five-hour-runbook.md",
+    "docs/08-testing-and-acceptance.md",
+    "schemas/run-manifest.v1.schema.json",
+    "schemas/forgeproof-proof.v1.schema.json"
+  ],
+  "filesChanged": [
+    ".gitignore",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "schemas/run-manifest.v1.schema.json",
+    "examples/run-manifest.example.json",
+    "examples/forgeproof-proof.example.json",
+    "packages/contracts/src/",
+    "packages/evo-adapter/src/",
+    "services/proof-api/src/",
+    "fixtures/offline/run-fixture-core/",
+    "tests/core.test.ts",
+    "tests/helpers/manifest-fixture.ts"
+  ],
+  "commands": [
+    "node --version",
+    "npm test",
+    "npm audit --audit-level=high",
+    "npm install",
+    "npm run typecheck",
+    "npm test",
+    "npm audit --audit-level=low"
+  ],
+  "testResults": [
+    {
+      "command": "npm run typecheck",
+      "status": "PASS"
+    },
+    {
+      "command": "npm test",
+      "status": "PASS",
+      "summary": "3 schema examples and semantic links pass; 12 of 12 core tests pass"
+    },
+    {
+      "command": "npm audit --audit-level=low",
+      "status": "PASS",
+      "summary": "0 vulnerabilities"
+    }
+  ],
+  "evidencePaths": [
+    "fixtures/offline/run-fixture-core/run-manifest.v1.json",
+    "tests/core.test.ts",
+    "evidence/tasks/phase-a-core.json"
+  ],
+  "risks": [
+    "EvoForge completionRevision remains null, so LiveEvoRunSource deliberately fails closed and Phase B remains blocked.",
+    "The committed fixture proves integration behavior only; every fixture claim remains INCOMPLETE and finalGatePassed remains 0.",
+    "BPP synchronization, facade routes, UI, reset, and Playwright are owned by later isolated tasks."
+  ],
+  "outputHash": "89da8474f111631db4d98592097019e4bad2f5e897414afbdaa652e52ac1c031"
+}

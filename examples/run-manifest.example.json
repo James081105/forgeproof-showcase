@@ -252,9 +252,25 @@
       { "timestamp": "2026-07-25T11:02:00.000Z", "metric": "quality", "value": 0.94 }
     ]
   },
+  "events": [
+    {
+      "eventId": "evt_fixture_preflight",
+      "runId": "run_fixture_01",
+      "seq": 0,
+      "state": "PREFLIGHT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 0,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:00:00.000Z",
+      "prevEventHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "eventHash": "23c19a21bb35edb01a9b7eb270223c85460bb9e47987cc2e7c7c271c4d81ae23"
+    }
+  ],
   "eventChain": {
     "algorithm": "SHA-256",
-    "eventCount": 42,
-    "headHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "eventCount": 1,
+    "headHash": "23c19a21bb35edb01a9b7eb270223c85460bb9e47987cc2e7c7c271c4d81ae23"
   }
 }

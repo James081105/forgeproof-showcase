@@ -1,0 +1,645 @@
+{
+  "schemaVersion": "forgeproof.run-manifest.v1",
+  "runId": "run_fixture_core",
+  "mode": "OFFLINE_FIXTURE",
+  "input": {
+    "requirementCard": "做一个支持城市筛选和收藏的青年活动页",
+    "styleReference": "明亮克制，像会长期使用的创造工具",
+    "requirementHash": "11d181c681b06f9115aa50ee1d7c816d7c96b53895bc6e778544d2451222a6c7"
+  },
+  "source": {
+    "evoforgeRevision": "a47168bf074e48964b9cf95065661c1385c4d5b4",
+    "forgeproofRevision": "FROZEN_SEED",
+    "bppRevision": "8e83fa9dda72b5a509b39457155eac45da4cebcb"
+  },
+  "timing": {
+    "startedAt": "2026-07-25T10:00:00.000Z",
+    "endedAt": "2026-07-25T11:03:00.000Z"
+  },
+  "status": "ACCEPT",
+  "stateCoverage": {
+    "implemented": [
+      "PREFLIGHT",
+      "INGEST",
+      "DECOMPOSE",
+      "BUILD",
+      "RENDER",
+      "VERIFY",
+      "TRIAGE",
+      "REPAIR",
+      "REGRESSION",
+      "CHECKPOINT",
+      "ACCEPT",
+      "ESCALATE"
+    ],
+    "visited": [
+      "PREFLIGHT",
+      "INGEST",
+      "DECOMPOSE",
+      "BUILD",
+      "RENDER",
+      "VERIFY",
+      "TRIAGE",
+      "REPAIR",
+      "REGRESSION",
+      "CHECKPOINT",
+      "ACCEPT"
+    ],
+    "terminal": "ACCEPT"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "startedAt": "2026-07-25T10:01:00.000Z",
+      "endedAt": "2026-07-25T10:18:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "code_old",
+          "kind": "CODE",
+          "relativePath": "artifacts/round-1/app-old.js",
+          "mediaType": "text/javascript",
+          "byteSize": 28,
+          "sha256": "4c3ad551f5ec67daad7079212e909283495745c48ab7d7b1b15051ad078c24f5",
+          "createdAt": "2026-07-25T10:02:00.000Z",
+          "producer": "BUILDER",
+          "round": 1,
+          "sourceEventId": "evt_build_old"
+        },
+        {
+          "artifactId": "asset_old",
+          "kind": "ASSET",
+          "relativePath": "artifacts/round-1/hero-old.svg",
+          "mediaType": "image/svg+xml",
+          "byteSize": 71,
+          "sha256": "ca0a1aeab225dac4c7c13675358b4da64d85ddbab9fee60598e2cf1919b747ae",
+          "createdAt": "2026-07-25T10:03:00.000Z",
+          "producer": "ASSET",
+          "round": 1,
+          "sourceEventId": "evt_asset_old"
+        },
+        {
+          "artifactId": "shot_1",
+          "kind": "SCREENSHOT",
+          "relativePath": "artifacts/round-1/page.svg",
+          "mediaType": "image/svg+xml",
+          "byteSize": 78,
+          "sha256": "542399e19a490bad5c1707be5a4bd9113da9577693e9454cb8d4a0469ba584b9",
+          "createdAt": "2026-07-25T10:05:00.000Z",
+          "producer": "RUNNER",
+          "round": 1,
+          "sourceEventId": "evt_shot_1"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "finding_asset",
+          "category": "ASSET_OFF_TOPIC",
+          "severity": "MAJOR",
+          "evidenceRefs": [
+            "asset_old",
+            "shot_1"
+          ],
+          "createdAt": "2026-07-25T10:07:00.000Z"
+        }
+      ],
+      "repairs": [
+        {
+          "repairId": "repair_asset",
+          "findingIds": [
+            "finding_asset"
+          ],
+          "decision": "REGENERATE_ASSET",
+          "oldArtifactHashes": [
+            "ca0a1aeab225dac4c7c13675358b4da64d85ddbab9fee60598e2cf1919b747ae"
+          ],
+          "newArtifactHashes": [
+            "b7d5fd8e035655de4eccfb374ebf092d1bda730f9b24f5412904364056f07d82"
+          ],
+          "rerenderEventId": "evt_asset_new",
+          "createdAt": "2026-07-25T10:10:00.000Z"
+        }
+      ],
+      "regressions": [],
+      "metrics": {
+        "quality": 0.62
+      }
+    },
+    {
+      "round": 2,
+      "startedAt": "2026-07-25T10:18:00.000Z",
+      "endedAt": "2026-07-25T10:36:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "asset_new",
+          "kind": "ASSET",
+          "relativePath": "artifacts/round-2/hero-new.svg",
+          "mediaType": "image/svg+xml",
+          "byteSize": 79,
+          "sha256": "b7d5fd8e035655de4eccfb374ebf092d1bda730f9b24f5412904364056f07d82",
+          "createdAt": "2026-07-25T10:19:00.000Z",
+          "producer": "ASSET",
+          "round": 2,
+          "sourceEventId": "evt_asset_new",
+          "replacesArtifactId": "asset_old"
+        },
+        {
+          "artifactId": "trace_fail",
+          "kind": "TRACE",
+          "relativePath": "artifacts/round-2/interaction-fail.json",
+          "mediaType": "application/json",
+          "byteSize": 35,
+          "sha256": "cafd9a49502d2f8fc9b792bec964792bda97188cc0b59de9f8024a8e339eb372",
+          "createdAt": "2026-07-25T10:24:00.000Z",
+          "producer": "VERIFY",
+          "round": 2,
+          "sourceEventId": "evt_trace_fail"
+        },
+        {
+          "artifactId": "diff_button",
+          "kind": "DIFF",
+          "relativePath": "artifacts/round-2/button.patch",
+          "mediaType": "text/x-diff",
+          "byteSize": 31,
+          "sha256": "ec6f918006b3727425dc79b052b9a2af04629d36c6e2d454e118ca0a93edd256",
+          "createdAt": "2026-07-25T10:29:00.000Z",
+          "producer": "BUILDER",
+          "round": 2,
+          "sourceEventId": "evt_diff_button"
+        }
+      ],
+      "findings": [
+        {
+          "findingId": "finding_button",
+          "category": "INTERACTION",
+          "severity": "BLOCKER",
+          "evidenceRefs": [
+            "trace_fail"
+          ],
+          "createdAt": "2026-07-25T10:25:00.000Z"
+        }
+      ],
+      "repairs": [
+        {
+          "repairId": "repair_button",
+          "findingIds": [
+            "finding_button"
+          ],
+          "decision": "PATCH_CODE",
+          "oldArtifactHashes": [
+            "4c3ad551f5ec67daad7079212e909283495745c48ab7d7b1b15051ad078c24f5"
+          ],
+          "newArtifactHashes": [
+            "3d0e8176d3bcc1076b016d70afc76173477c0fa6885961423a32343e531f4032"
+          ],
+          "rerenderEventId": "evt_final_build",
+          "createdAt": "2026-07-25T10:29:00.000Z"
+        }
+      ],
+      "regressions": [
+        {
+          "regressionId": "reg_asset",
+          "repairId": "repair_asset",
+          "subjectHashes": [
+            "b7d5fd8e035655de4eccfb374ebf092d1bda730f9b24f5412904364056f07d82"
+          ],
+          "verdict": "PASS",
+          "evidenceRefs": [
+            "asset_new"
+          ],
+          "createdAt": "2026-07-25T10:24:00.000Z"
+        }
+      ],
+      "metrics": {
+        "quality": 0.84
+      }
+    },
+    {
+      "round": 3,
+      "startedAt": "2026-07-25T10:36:00.000Z",
+      "endedAt": "2026-07-25T11:03:00.000Z",
+      "artifacts": [
+        {
+          "artifactId": "final_build",
+          "kind": "CODE",
+          "relativePath": "artifacts/round-3/app-final.js",
+          "mediaType": "text/javascript",
+          "byteSize": 27,
+          "sha256": "3d0e8176d3bcc1076b016d70afc76173477c0fa6885961423a32343e531f4032",
+          "createdAt": "2026-07-25T10:38:00.000Z",
+          "producer": "BUILDER",
+          "round": 3,
+          "sourceEventId": "evt_final_build"
+        },
+        {
+          "artifactId": "trace_pass",
+          "kind": "TRACE",
+          "relativePath": "artifacts/round-3/interaction-pass.json",
+          "mediaType": "application/json",
+          "byteSize": 35,
+          "sha256": "cf681b69300657d273191694145d591a3cade3622aa829e81bdb2236182f2d92",
+          "createdAt": "2026-07-25T10:58:00.000Z",
+          "producer": "VERIFY",
+          "round": 3,
+          "sourceEventId": "evt_trace_pass"
+        }
+      ],
+      "findings": [],
+      "repairs": [],
+      "regressions": [
+        {
+          "regressionId": "reg_button",
+          "repairId": "repair_button",
+          "subjectHashes": [
+            "3d0e8176d3bcc1076b016d70afc76173477c0fa6885961423a32343e531f4032"
+          ],
+          "verdict": "PASS",
+          "evidenceRefs": [
+            "trace_pass"
+          ],
+          "createdAt": "2026-07-25T10:58:00.000Z"
+        }
+      ],
+      "metrics": {
+        "quality": 0.94
+      }
+    }
+  ],
+  "longRun": {
+    "startedAt": "2026-07-25T10:00:00.000Z",
+    "endedAt": "2026-07-25T11:03:00.000Z",
+    "unattendedMinutes": 63,
+    "humanEventsBetweenRounds": 0,
+    "checkpoints": [
+      {
+        "checkpointId": "cp_1",
+        "createdAt": "2026-07-25T10:18:00.000Z",
+        "requirementHash": "11d181c681b06f9115aa50ee1d7c816d7c96b53895bc6e778544d2451222a6c7"
+      },
+      {
+        "checkpointId": "cp_2",
+        "createdAt": "2026-07-25T10:36:00.000Z",
+        "requirementHash": "11d181c681b06f9115aa50ee1d7c816d7c96b53895bc6e778544d2451222a6c7"
+      },
+      {
+        "checkpointId": "cp_3",
+        "createdAt": "2026-07-25T11:02:00.000Z",
+        "requirementHash": "11d181c681b06f9115aa50ee1d7c816d7c96b53895bc6e778544d2451222a6c7"
+      }
+    ],
+    "recoveryEvents": [
+      {
+        "eventId": "recovery_1",
+        "createdAt": "2026-07-25T10:40:00.000Z",
+        "checkpointId": "cp_2",
+        "outcome": "RESUMED"
+      }
+    ],
+    "cost": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "imageCalls": 0,
+      "amount": 0,
+      "currency": "CNY"
+    },
+    "metricSeries": [
+      {
+        "timestamp": "2026-07-25T10:10:00.000Z",
+        "metric": "quality",
+        "value": 0.62
+      },
+      {
+        "timestamp": "2026-07-25T10:32:00.000Z",
+        "metric": "quality",
+        "value": 0.84
+      },
+      {
+        "timestamp": "2026-07-25T11:02:00.000Z",
+        "metric": "quality",
+        "value": 0.94
+      }
+    ]
+  },
+  "events": [
+    {
+      "eventId": "evt_preflight",
+      "runId": "run_fixture_core",
+      "state": "PREFLIGHT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 0,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:00:00.000Z",
+      "seq": 0,
+      "prevEventHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "eventHash": "48a007642e9f5d98f20b766d435a197b352a9483dc3932bd42f77c0cd202d0e8"
+    },
+    {
+      "eventId": "evt_ingest",
+      "runId": "run_fixture_core",
+      "state": "INGEST",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 0,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:00:30.000Z",
+      "seq": 1,
+      "prevEventHash": "48a007642e9f5d98f20b766d435a197b352a9483dc3932bd42f77c0cd202d0e8",
+      "eventHash": "24f71f8ebbe0f1b074d0a8a46e17c87189e16d51dee1dd16a6879a283e536dfb"
+    },
+    {
+      "eventId": "evt_decompose",
+      "runId": "run_fixture_core",
+      "state": "DECOMPOSE",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 0,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:01:00.000Z",
+      "seq": 2,
+      "prevEventHash": "24f71f8ebbe0f1b074d0a8a46e17c87189e16d51dee1dd16a6879a283e536dfb",
+      "eventHash": "b98f6aef5ab4bb6e9897d5e1ea9d5eee6b04d47ee5a4b8fa1dc6af12b0f14360"
+    },
+    {
+      "eventId": "evt_build_old",
+      "runId": "run_fixture_core",
+      "state": "BUILD",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "BUILDER",
+      "round": 1,
+      "artifactHash": "4c3ad551f5ec67daad7079212e909283495745c48ab7d7b1b15051ad078c24f5",
+      "artifactId": "code_old",
+      "references": [],
+      "createdAt": "2026-07-25T10:02:00.000Z",
+      "seq": 3,
+      "prevEventHash": "b98f6aef5ab4bb6e9897d5e1ea9d5eee6b04d47ee5a4b8fa1dc6af12b0f14360",
+      "eventHash": "fe6ae582b36d0383c7675b01b16c2d86fbbc623ca92dbac8e273e4271b3ce1f4"
+    },
+    {
+      "eventId": "evt_asset_old",
+      "runId": "run_fixture_core",
+      "state": "RENDER",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "ASSET",
+      "round": 1,
+      "artifactHash": "ca0a1aeab225dac4c7c13675358b4da64d85ddbab9fee60598e2cf1919b747ae",
+      "artifactId": "asset_old",
+      "references": [],
+      "createdAt": "2026-07-25T10:03:00.000Z",
+      "seq": 4,
+      "prevEventHash": "fe6ae582b36d0383c7675b01b16c2d86fbbc623ca92dbac8e273e4271b3ce1f4",
+      "eventHash": "64b31d58815f4dcc950f6c9b189117d9fb415892a7d6e2be60425423ec483dd7"
+    },
+    {
+      "eventId": "evt_shot_1",
+      "runId": "run_fixture_core",
+      "state": "VERIFY",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "VERIFY",
+      "round": 1,
+      "artifactHash": "542399e19a490bad5c1707be5a4bd9113da9577693e9454cb8d4a0469ba584b9",
+      "artifactId": "shot_1",
+      "references": [],
+      "createdAt": "2026-07-25T10:05:00.000Z",
+      "seq": 5,
+      "prevEventHash": "64b31d58815f4dcc950f6c9b189117d9fb415892a7d6e2be60425423ec483dd7",
+      "eventHash": "ee033cd7d94474b6bd08f2bf6d1db5a2d98658ca905d9ab2f3760a7e9af2858b"
+    },
+    {
+      "eventId": "evt_triage_asset",
+      "runId": "run_fixture_core",
+      "state": "TRIAGE",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 1,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [
+        "finding_asset"
+      ],
+      "createdAt": "2026-07-25T10:07:00.000Z",
+      "seq": 6,
+      "prevEventHash": "ee033cd7d94474b6bd08f2bf6d1db5a2d98658ca905d9ab2f3760a7e9af2858b",
+      "eventHash": "a7cc60af3c56e112c911cbdec984334e423bebbdf738812fe3d7b35d2c35882c"
+    },
+    {
+      "eventId": "evt_repair_asset",
+      "runId": "run_fixture_core",
+      "state": "REPAIR",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 1,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [
+        "repair_asset"
+      ],
+      "createdAt": "2026-07-25T10:10:00.000Z",
+      "seq": 7,
+      "prevEventHash": "a7cc60af3c56e112c911cbdec984334e423bebbdf738812fe3d7b35d2c35882c",
+      "eventHash": "35f22b1671305d0889e95a0f034a995326f5d051d547db8aa13990b080e424e8"
+    },
+    {
+      "eventId": "evt_regression_asset_queued",
+      "runId": "run_fixture_core",
+      "state": "REGRESSION",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 1,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:12:00.000Z",
+      "seq": 8,
+      "prevEventHash": "35f22b1671305d0889e95a0f034a995326f5d051d547db8aa13990b080e424e8",
+      "eventHash": "4a5c8ed19e992389b7f7fa61b6cc4a9b6f31fcc6a0a40747c48c2bb594c53677"
+    },
+    {
+      "eventId": "evt_checkpoint_1",
+      "runId": "run_fixture_core",
+      "state": "CHECKPOINT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 1,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:18:00.000Z",
+      "seq": 9,
+      "prevEventHash": "4a5c8ed19e992389b7f7fa61b6cc4a9b6f31fcc6a0a40747c48c2bb594c53677",
+      "eventHash": "33619b51fe2dd8f1494d0881285a4dbf9c406c69bf1321b21068a3acafbdc942"
+    },
+    {
+      "eventId": "evt_asset_new",
+      "runId": "run_fixture_core",
+      "state": "RENDER",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "ASSET",
+      "round": 2,
+      "artifactHash": "b7d5fd8e035655de4eccfb374ebf092d1bda730f9b24f5412904364056f07d82",
+      "artifactId": "asset_new",
+      "references": [
+        "repair_asset"
+      ],
+      "createdAt": "2026-07-25T10:19:00.000Z",
+      "seq": 10,
+      "prevEventHash": "33619b51fe2dd8f1494d0881285a4dbf9c406c69bf1321b21068a3acafbdc942",
+      "eventHash": "eb8bcf980686cdf2160b23b80a0b652307f1d2673b81503fbd27cf5be42dffb3"
+    },
+    {
+      "eventId": "evt_trace_fail",
+      "runId": "run_fixture_core",
+      "state": "VERIFY",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "VERIFY",
+      "round": 2,
+      "artifactHash": "cafd9a49502d2f8fc9b792bec964792bda97188cc0b59de9f8024a8e339eb372",
+      "artifactId": "trace_fail",
+      "references": [],
+      "createdAt": "2026-07-25T10:24:00.000Z",
+      "seq": 11,
+      "prevEventHash": "eb8bcf980686cdf2160b23b80a0b652307f1d2673b81503fbd27cf5be42dffb3",
+      "eventHash": "01b545958f484801604b8c3340bd4a5336975f9e831fdd3a068cd80e4dc8d242"
+    },
+    {
+      "eventId": "evt_triage_button",
+      "runId": "run_fixture_core",
+      "state": "TRIAGE",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 2,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [
+        "finding_button"
+      ],
+      "createdAt": "2026-07-25T10:25:00.000Z",
+      "seq": 12,
+      "prevEventHash": "01b545958f484801604b8c3340bd4a5336975f9e831fdd3a068cd80e4dc8d242",
+      "eventHash": "9cd608a232902c3f1445d3cc112d3da7511c893687185598d47508a8bdbb666b"
+    },
+    {
+      "eventId": "evt_diff_button",
+      "runId": "run_fixture_core",
+      "state": "REPAIR",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "BUILDER",
+      "round": 2,
+      "artifactHash": "ec6f918006b3727425dc79b052b9a2af04629d36c6e2d454e118ca0a93edd256",
+      "artifactId": "diff_button",
+      "references": [
+        "repair_button"
+      ],
+      "createdAt": "2026-07-25T10:29:00.000Z",
+      "seq": 13,
+      "prevEventHash": "9cd608a232902c3f1445d3cc112d3da7511c893687185598d47508a8bdbb666b",
+      "eventHash": "a7cac1890f1e149e47c8c8e71bbdc90a079f38a82eb6e17fb0c754928e5fefdc"
+    },
+    {
+      "eventId": "evt_regression_button_queued",
+      "runId": "run_fixture_core",
+      "state": "REGRESSION",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 2,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:32:00.000Z",
+      "seq": 14,
+      "prevEventHash": "a7cac1890f1e149e47c8c8e71bbdc90a079f38a82eb6e17fb0c754928e5fefdc",
+      "eventHash": "0163ad444fd500a259859c815fab98c5a4355f5a15c6c6a393903f13e3294bf1"
+    },
+    {
+      "eventId": "evt_checkpoint_2",
+      "runId": "run_fixture_core",
+      "state": "CHECKPOINT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 2,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:36:00.000Z",
+      "seq": 15,
+      "prevEventHash": "0163ad444fd500a259859c815fab98c5a4355f5a15c6c6a393903f13e3294bf1",
+      "eventHash": "a413cc38664dfbea86df6cbbafe504b563daefa8021f118935e6dbecb055e61f"
+    },
+    {
+      "eventId": "evt_final_build",
+      "runId": "run_fixture_core",
+      "state": "RENDER",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "BUILDER",
+      "round": 3,
+      "artifactHash": "3d0e8176d3bcc1076b016d70afc76173477c0fa6885961423a32343e531f4032",
+      "artifactId": "final_build",
+      "references": [
+        "repair_button"
+      ],
+      "createdAt": "2026-07-25T10:38:00.000Z",
+      "seq": 16,
+      "prevEventHash": "a413cc38664dfbea86df6cbbafe504b563daefa8021f118935e6dbecb055e61f",
+      "eventHash": "37d2dcd072bf5ad9024f9b5023e7297bdee588ca79f71704c70dbb2b582da75f"
+    },
+    {
+      "eventId": "evt_trace_pass",
+      "runId": "run_fixture_core",
+      "state": "VERIFY",
+      "eventType": "ARTIFACT_COMMIT",
+      "actor": "VERIFY",
+      "round": 3,
+      "artifactHash": "cf681b69300657d273191694145d591a3cade3622aa829e81bdb2236182f2d92",
+      "artifactId": "trace_pass",
+      "references": [
+        "repair_button"
+      ],
+      "createdAt": "2026-07-25T10:58:00.000Z",
+      "seq": 17,
+      "prevEventHash": "37d2dcd072bf5ad9024f9b5023e7297bdee588ca79f71704c70dbb2b582da75f",
+      "eventHash": "a194de36390ec0eb29abb82c3b9f8d9ab3c988b0210d9b009aa52cef6c3eade0"
+    },
+    {
+      "eventId": "evt_triage_clear",
+      "runId": "run_fixture_core",
+      "state": "TRIAGE",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 3,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T10:59:00.000Z",
+      "seq": 18,
+      "prevEventHash": "a194de36390ec0eb29abb82c3b9f8d9ab3c988b0210d9b009aa52cef6c3eade0",
+      "eventHash": "1978a25156703afdf88336d7772e926ddbccea9552b55c16fa697a79024169b1"
+    },
+    {
+      "eventId": "evt_checkpoint_3",
+      "runId": "run_fixture_core",
+      "state": "CHECKPOINT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 3,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T11:02:00.000Z",
+      "seq": 19,
+      "prevEventHash": "1978a25156703afdf88336d7772e926ddbccea9552b55c16fa697a79024169b1",
+      "eventHash": "56e4c129b20576e6037b664994141014876311bcf63152453266b283d0c5dd6e"
+    },
+    {
+      "eventId": "evt_accept",
+      "runId": "run_fixture_core",
+      "state": "ACCEPT",
+      "eventType": "STATE_TRANSITION",
+      "actor": "CONTROLLER",
+      "round": 3,
+      "artifactHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "references": [],
+      "createdAt": "2026-07-25T11:03:00.000Z",
+      "seq": 20,
+      "prevEventHash": "56e4c129b20576e6037b664994141014876311bcf63152453266b283d0c5dd6e",
+      "eventHash": "33d45ce714ab8f00d1cf1411bebe08fc413cdeeacf8b5f29643534b9fc2a3d4a"
+    }
+  ],
+  "eventChain": {
+    "algorithm": "SHA-256",
+    "eventCount": 21,
+    "headHash": "33d45ce714ab8f00d1cf1411bebe08fc413cdeeacf8b5f29643534b9fc2a3d4a"
+  }
+}

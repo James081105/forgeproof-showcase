@@ -15,6 +15,7 @@
     "stateCoverage",
     "rounds",
     "longRun",
+    "events",
     "eventChain"
   ],
   "properties": {
@@ -66,6 +67,7 @@
         "visited": {
           "type": "array",
           "minItems": 1,
+          "uniqueItems": true,
           "items": { "$ref": "#/$defs/state" }
         },
         "terminal": { "enum": ["ACCEPT", "ESCALATE", "FAILED", "RUNNING"] }
@@ -77,6 +79,11 @@
       "items": { "$ref": "#/$defs/round" }
     },
     "longRun": { "$ref": "#/$defs/longRun" },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/event" }
+    },
     "eventChain": {
       "type": "object",
       "additionalProperties": false,
@@ -91,6 +98,33 @@
   "$defs": {
     "hex64": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
     "timestamp": { "type": "string", "minLength": 20, "maxLength": 40 },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId", "runId", "seq", "state", "eventType", "actor", "round",
+        "artifactHash", "references", "createdAt", "prevEventHash", "eventHash"
+      ],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "runId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "state": { "$ref": "#/$defs/state" },
+        "eventType": { "type": "string", "minLength": 1 },
+        "actor": { "enum": ["CONTROLLER", "BUILDER", "ASSET", "VERIFY", "RUNNER", "HUMAN", "PROJECTOR"] },
+        "round": { "type": "integer", "minimum": 0 },
+        "artifactHash": { "$ref": "#/$defs/hex64" },
+        "artifactId": { "type": "string", "minLength": 1 },
+        "references": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "createdAt": { "$ref": "#/$defs/timestamp" },
+        "prevEventHash": { "$ref": "#/$defs/hex64" },
+        "eventHash": { "$ref": "#/$defs/hex64" }
+      }
+    },
     "state": {
       "enum": [
         "PREFLIGHT", "INGEST", "DECOMPOSE", "BUILD", "RENDER", "VERIFY",
