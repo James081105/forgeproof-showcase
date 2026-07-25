@@ -14,6 +14,7 @@ import {
   type GatewayProof,
   type GatewayProjectionService,
   type GatewayPublicEvidenceSource,
+  type GatewayRecordedEvidenceSource,
   type GatewayRunSource,
   type PublicPassport
 } from "../../gateway/src/index.ts";
@@ -33,6 +34,7 @@ import {
 import { PersistentProofStore } from "./proof-store.ts";
 import { PersistentProjectionService } from "./projection-service.ts";
 import { RecordedRuntimeRunSource } from "./recorded-run-source.ts";
+import { RecordedRunEvidenceReader } from "./recorded-evidence.ts";
 import { stageRuntimeShell } from "./runtime-shell.ts";
 
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
@@ -62,6 +64,7 @@ export interface RuntimeComposition {
   proofStore: RuntimeProofStore;
   projection: RuntimeProjectionService;
   publicEvidenceSource?: GatewayPublicEvidenceSource;
+  recordedEvidenceSource?: GatewayRecordedEvidenceSource;
   resetChecks?: () => Promise<Record<string, boolean>>;
 }
 
@@ -89,6 +92,7 @@ export class ForgeProofRuntime {
     this.proofStore = options.composition.proofStore;
     this.projection = options.composition.projection;
     const publicEvidenceSource = options.composition.publicEvidenceSource;
+    const recordedEvidenceSource = options.composition.recordedEvidenceSource;
     this.#resetChecks = options.composition.resetChecks;
     const gatewayRunSource: GatewayRunSource = {
       startRun: (input) => this.#locked(() => this.runSource.startRun(input)),
@@ -108,6 +112,7 @@ export class ForgeProofRuntime {
             }
           }
         : {}),
+      ...(recordedEvidenceSource ? { recordedEvidenceSource } : {}),
       projection: {
         sync: (runId, proof) => this.#locked(() => this.projection.sync(runId, proof)),
         finalize: (runId, proof) => this.#locked(() => this.projection.finalize(runId, proof)),
@@ -131,9 +136,15 @@ export class ForgeProofRuntime {
   ): Promise<ForgeProofRuntime> {
     const config = resolveRuntimeOptions(rawOptions);
     await mkdir(config.stateDir, { recursive: true });
-    const built = composition ?? (config.runSource === "recorded"
+    const baseComposition = composition ?? (config.runSource === "recorded"
       ? await ForgeProofRuntime.#openRecordedComposition(config)
       : await ForgeProofRuntime.#openFixtureComposition(config));
+    const built: RuntimeComposition = config.recordedRunRoot && !baseComposition.recordedEvidenceSource
+      ? {
+          ...baseComposition,
+          recordedEvidenceSource: await RecordedRunEvidenceReader.open(config.recordedRunRoot)
+        }
+      : baseComposition;
     const latestRunId = await built.runSource.latestRunId();
     const latestManifest = latestRunId === null ? null : await built.runSource.manifest(latestRunId);
     const staged = await stageRuntimeShell({

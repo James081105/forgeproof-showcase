@@ -24,11 +24,13 @@ import {
 const RUN_PATH = /^\/api\/forgeproof\/runs\/([^/]+)(?:\/(events|result|sync|finalize))?$/u;
 const PROOF_METRICS_PATH = /^\/api\/forgeproof\/proof\/([^/]+)\/metrics$/u;
 const PUBLIC_EVIDENCE_PATH = /^\/api\/forgeproof\/public\/([^/]+)$/u;
+const RECORDED_EVIDENCE_PATH = /^\/api\/forgeproof\/recorded-run\/(summary|events|metrics|recovery|launch-logs)$/u;
 const DEFAULT_MAX_REQUEST_BYTES = 16 * 1024;
 const SOURCE_MODES = ["LIVE", "RECORDED_ACTUAL_RUN", "OFFLINE_FIXTURE"] as const;
 const PROJECTION_STATUSES = ["PENDING", "SENDING", "ACKNOWLEDGED", "RETRYABLE", "DEAD_LETTER"] as const;
 const RUN_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
 const PUBLIC_SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/u;
+const MAX_RECORDED_PAGE_SIZE = 500;
 
 function sendJson(response: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}): void {
   const body = JSON.stringify(value);
@@ -71,6 +73,31 @@ function decodePublicSlug(raw: string): string {
 
 function finiteNonNegative(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function queryInteger(url: URL, name: string, fallback: number, maximum: number): number {
+  const raw = url.searchParams.get(name);
+  if (raw === null) return fallback;
+  if (!/^\d+$/u.test(raw)) throw new GatewayHttpError(400, "INPUT_INVALID", `${name} is invalid`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
+    throw new GatewayHttpError(400, "INPUT_INVALID", `${name} is invalid`);
+  }
+  return value;
+}
+
+function recordedQuery(url: URL): { offset?: number; limit: number; tail?: number } {
+  const tailRaw = url.searchParams.get("tail");
+  if (tailRaw !== null) {
+    if (url.searchParams.has("offset") || url.searchParams.has("limit")) {
+      throw new GatewayHttpError(400, "INPUT_INVALID", "tail cannot be combined with offset or limit");
+    }
+    return { limit: MAX_RECORDED_PAGE_SIZE, tail: queryInteger(url, "tail", 100, MAX_RECORDED_PAGE_SIZE) };
+  }
+  return {
+    offset: queryInteger(url, "offset", 0, Number.MAX_SAFE_INTEGER),
+    limit: queryInteger(url, "limit", 100, MAX_RECORDED_PAGE_SIZE)
+  };
 }
 
 function assertTrustedProof(proof: GatewayProof | null, runId: string): GatewayProof {
@@ -492,7 +519,50 @@ export function createGatewayHandler(
     if (proofCanPublish(proof) && dependencies.projection.getPassport) {
       passport = publicPassport(await dependencies.projection.getPassport(runId));
     }
-    sendJson(response, 200, { data: resultView(manifest, proof, passport) });
+    const evidenceRun = dependencies.recordedEvidenceSource && manifest.mode === "RECORDED_ACTUAL_RUN"
+      ? await dependencies.recordedEvidenceSource.summary(runId)
+      : undefined;
+    sendJson(response, 200, {
+      data: {
+        ...resultView(manifest, proof, passport),
+        ...(evidenceRun ? { evidenceRun } : {})
+      }
+    });
+  }
+
+  async function handleRecordedEvidence(
+    request: IncomingMessage,
+    response: ServerResponse,
+    url: URL,
+    action: string
+  ): Promise<void> {
+    if (request.method !== "GET") throw methodNotAllowed(["GET"]);
+    const source = dependencies.recordedEvidenceSource;
+    if (!source) {
+      throw new GatewayHttpError(404, "RECORDED_EVIDENCE_DISABLED", "Recorded evidence is not configured");
+    }
+    let data: Record<string, unknown>;
+    if (action === "summary") {
+      if ([...url.searchParams.keys()].length > 0) {
+        throw new GatewayHttpError(400, "INPUT_INVALID", "summary does not accept query parameters");
+      }
+      data = await source.summary();
+    } else if (action === "launch-logs") {
+      const stream = url.searchParams.get("stream") ?? "cli.stdout";
+      const unknown = [...url.searchParams.keys()].some((key) => key !== "stream" && key !== "tail");
+      if (unknown) throw new GatewayHttpError(400, "INPUT_INVALID", "launch log query is invalid");
+      data = await source.launchLogs(stream, queryInteger(url, "tail", 100, MAX_RECORDED_PAGE_SIZE));
+    } else {
+      const unknown = [...url.searchParams.keys()].some((key) => !["offset", "limit", "tail"].includes(key));
+      if (unknown) throw new GatewayHttpError(400, "INPUT_INVALID", "recorded evidence query is invalid");
+      const query = recordedQuery(url);
+      data = action === "events"
+        ? await source.events(query)
+        : action === "metrics"
+          ? await source.metrics(query)
+          : await source.recovery(query);
+    }
+    sendJson(response, 200, { data });
   }
 
   async function handlePublicEvidence(response: ServerResponse, slug: string): Promise<void> {
@@ -624,6 +694,12 @@ export function createGatewayHandler(
       }
       if (pathname === "/api/forgeproof/demo/reset") {
         await handleDemoReset(request, response);
+        return;
+      }
+
+      const recordedMatch = RECORDED_EVIDENCE_PATH.exec(pathname);
+      if (recordedMatch) {
+        await handleRecordedEvidence(request, response, url, recordedMatch[1]!);
         return;
       }
 

@@ -53,6 +53,10 @@ export function normalizeError(error: unknown, runId?: string): GatewayHttpError
       return new GatewayHttpError(404, "PROOF_NOT_FOUND", "Proof was not found", { runId });
     case "MANIFEST_INVALID":
       return new GatewayHttpError(422, "MANIFEST_INVALID", "Evidence validation failed", { runId });
+    case "RECORDED_EVIDENCE_INVALID":
+      return new GatewayHttpError(422, "RECORDED_EVIDENCE_INVALID", "Recorded evidence validation failed", {
+        runId
+      });
     case "LIVE_SOURCE_BLOCKED":
     case "LIVE_SOURCE_NOT_IMPLEMENTED":
     case "EVO_UNAVAILABLE":

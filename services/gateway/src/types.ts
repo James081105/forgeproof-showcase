@@ -145,6 +145,20 @@ export interface GatewayLogger {
   error(message: string, context?: Record<string, unknown>): void;
 }
 
+export interface RecordedEvidenceQuery {
+  offset?: number;
+  limit: number;
+  tail?: number;
+}
+
+export interface GatewayRecordedEvidenceSource {
+  summary(runId?: string): Promise<Record<string, unknown>>;
+  events(query: RecordedEvidenceQuery): Promise<Record<string, unknown>>;
+  metrics(query: RecordedEvidenceQuery): Promise<Record<string, unknown>>;
+  recovery(query: RecordedEvidenceQuery): Promise<Record<string, unknown>>;
+  launchLogs(stream: string, tail: number): Promise<Record<string, unknown>>;
+}
+
 export interface GatewayDependencies {
   runSource: GatewayRunSource;
   proofSource: GatewayProofSource;
@@ -153,6 +167,7 @@ export interface GatewayDependencies {
   authorizer?: GatewayAuthorizer;
   demoReset?: GatewayDemoReset;
   logger?: GatewayLogger;
+  recordedEvidenceSource?: GatewayRecordedEvidenceSource;
 }
 
 export interface StaticFilesOptions {

@@ -27,6 +27,7 @@ export interface ForgeProofRuntimeOptions {
   recordedBundleRoot?: string;
   recordedBundleSha256?: string;
   recordedAllowTestFixture?: boolean;
+  recordedRunRoot?: string;
   demoBackupVideoPath?: string;
   demoBackupSidecarPath?: string;
 }
@@ -45,6 +46,7 @@ export interface ResolvedForgeProofRuntimeOptions {
   runSource: RunSourceKind;
   sourceLockPath: string;
   recorded?: RecordedRunSourceConfig;
+  recordedRunRoot?: string;
   demoBackup?: {
     videoPath: string;
     sidecarPath: string;
@@ -166,6 +168,10 @@ export function resolveRuntimeOptions(
     options.sourceLockPath ?? environment.FORGEPROOF_SOURCE_LOCK ?? join(repoRoot, "SOURCE_LOCK.json")
   );
   const demoBackup = resolveDemoBackup(options, environment);
+  const configuredRecordedRunRoot = options.recordedRunRoot ?? environment.FORGEPROOF_RECORDED_RUN_ROOT;
+  if (configuredRecordedRunRoot !== undefined && configuredRecordedRunRoot.trim() === "") {
+    throw new TypeError("FORGEPROOF_RECORDED_RUN_ROOT must be a non-empty path");
+  }
 
   return {
     repoRoot,
@@ -176,6 +182,7 @@ export function resolveRuntimeOptions(
     port: portFrom(options.port ?? environment.FORGEPROOF_PORT),
     runSource,
     sourceLockPath,
+    ...(configuredRecordedRunRoot ? { recordedRunRoot: resolve(configuredRecordedRunRoot) } : {}),
     ...(demoBackup ? { demoBackup } : {}),
     ...(bppUrl && bppTeamToken ? { bppUrl, bppTeamToken } : {}),
     ...(projectionTargetBaseUrl && bppTargetProfileKey
