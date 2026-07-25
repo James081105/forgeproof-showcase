@@ -10,7 +10,7 @@
 
 | 范围 | 结论 | 直接依据 |
 |---|---|---|
-| Phase A Development Go | `PASS` | 106/106 测试、正式 Runtime E2E 6/6、五个一键命令、上游 SHA 锁定与 secret scan 通过 |
+| Phase A Development Go | `PASS` | 107/107 测试、正式 Runtime E2E 6/6、五个一键命令、上游 SHA 锁定与 secret scan 通过 |
 | Phase B Release Go | `BLOCKED` | EvoForge `completionRevision` 为 `null`，`ACCEPT` 不可表示，真实运行证据不存在 |
 | 阶跃星辰赛道 Gate | `FAIL/BLOCKED/UNPROVEN` | Phase A Fixture 不提升赛道状态；真实三轮、长跑、盲测和视频仍未齐 |
 | 智能少年材料 | `BLOCKED/UNPROVEN` | 创作者经历、dogfooding、外部反馈和 10 后证据必须来自真人 |
@@ -31,13 +31,14 @@
 
 | 命令 | 结果 | 说明 |
 |---|---|---|
-| `npm test` | `PASS` | Schema/语义/链接通过；106/106 测试通过 |
+| `npm test` | `PASS` | Schema/语义/链接通过；107/107 测试通过 |
 | `npm run typecheck` | `PASS` | `tsc --noEmit` 完成 |
 | `npm run test:e2e` | `PASS` | 正式持久 Runtime；desktop + Pixel 7，6/6；前后 worktree delta 为 0 |
 | `npm audit --audit-level=high` | `PASS` | 0 vulnerabilities |
 | `node scripts/secret-scan.mjs .` | `PASS` | 126 个文本文件、12 个证据二进制，0 opaque/finding |
 | `npm run source:verify` | `PASS/BLOCKED` | 两个上游 SHA/origin/HEAD/tracked-clean 通过；Phase A READY；Phase B 因 `completionRevision=null` 阻断 |
 | `npm run ci:clean-clone` | `PASS` | 新 clone 安装 17 个包，完整 Gate 与 clean-tree 通过 |
+| [PR CI upstream identity job](https://github.com/AdventureX-Ciallo/forgeproof/actions/runs/30152651701/job/89665513383) | `FAIL` | 当前 `GITHUB_TOKEN` 无权 checkout 私有兄弟仓库；需 `UPSTREAM_REPO_TOKEN` |
 
 ## Phase A Gate
 
@@ -85,3 +86,4 @@
 2. `completionRevision = null`、上游 32 项失败和 `ACCEPT` 不可表示共同阻断 Phase B。
 3. 105 秒连续 Demo、真实 60 分钟运行、创作者 dogfooding 和外部反馈仍未发生。
 4. 凭据轮换和赛事书面规则是外部解除条件。
+5. PR 的 upstream identity job 需配置对 EvoForge/BPP 具有只读 Contents 权限的 `UPSTREAM_REPO_TOKEN`；当前 CI 不得标记为全绿。

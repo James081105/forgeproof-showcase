@@ -49,6 +49,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Require read access to private upstream repositories
+        shell: bash
+        env:
+          UPSTREAM_REPO_TOKEN: ${{ secrets.UPSTREAM_REPO_TOKEN }}
+        run: |
+          if [[ -z "$UPSTREAM_REPO_TOKEN" ]]; then
+            echo "::error::UPSTREAM_REPO_TOKEN must grant read-only Contents access to the pinned EvoForge and Build Passport Pro repositories."
+            exit 1
+          fi
       - id: source-lock
         name: Read SOURCE_LOCK metadata
         run: node scripts/check-upstreams.mjs --metadata-only --github-output "$GITHUB_OUTPUT"
@@ -59,6 +68,7 @@ jobs:
           path: .upstreams/evoforge
           fetch-depth: 0
           persist-credentials: false
+          token: ${{ secrets.UPSTREAM_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
           repository: ${{ steps.source-lock.outputs.bpp_repository }}
@@ -66,6 +76,7 @@ jobs:
           path: .upstreams/build-passport-pro
           fetch-depth: 0
           persist-credentials: false
+          token: ${{ secrets.UPSTREAM_REPO_TOKEN }}
       - name: Verify exact revisions and tracked cleanliness
         run: node scripts/check-upstreams.mjs
         env:

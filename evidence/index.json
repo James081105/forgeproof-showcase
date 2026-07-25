@@ -35,7 +35,7 @@
     "provider": "codex",
     "reportedModel": "gpt-5.6-sol",
     "startedAt": "2026-07-25T08:56:27.7361308Z",
-    "completedAt": "2026-07-25T09:12:25.9293145Z",
+    "completedAt": "2026-07-25T09:27:11.0353728Z",
     "filesRead": [
       "AGENTS.md",
       "SOURCE_LOCK.json",
@@ -71,7 +71,7 @@
       "evidence/index.json"
     ],
     "outputHashAlgorithm": "sha256 of UTF-8 JSON after deleting task.outputHash and serializing with JSON.stringify(value, null, 2) plus LF",
-    "outputHash": "a59c295e5eb773f79a8315f613b2ae4e051412774317494a897107eea9006db2"
+    "outputHash": "67726c3c7534cba3c833dd17d3278f99c3a69f73f537f404b507f1fd2042082c"
   },
   "commands": [
     {
@@ -213,6 +213,20 @@
       "cwd": "E:/documents/forgeproof-worktrees/phase-a-core",
       "status": "PASS",
       "summary": "clean clone at 5d2a97d253bcd626e92fe1321d980a67d5f2b39d installed 17 packages and passed typecheck, 106 tests, audit, secret scan, source-lock metadata, deterministic build, E2E dependency check, desktop/mobile E2E 6/6, and clean-tree verification"
+    },
+    {
+      "id": "CMD-21",
+      "command": "GitHub Actions run 30152651701 / job 89665513383",
+      "cwd": "https://github.com/AdventureX-Ciallo/forgeproof/actions/runs/30152651701/job/89665513383",
+      "status": "FAIL",
+      "summary": "ForgeProof checkout succeeded; private EvoForge checkout returned Repository not found because the repository-scoped GITHUB_TOKEN has no sibling-repository access"
+    },
+    {
+      "id": "CMD-22",
+      "command": "npm test",
+      "cwd": "E:/documents/forgeproof-worktrees/phase-a-core",
+      "status": "PASS",
+      "summary": "schema, semantic, and Markdown link checks passed; 107 unit/integration/adversarial tests passed, including explicit failure when the private-upstream read token is absent"
     }
   ],
   "evidenceSources": {
@@ -246,7 +260,7 @@
     },
     "EV-TARGETED": {
       "type": "command",
-      "commandId": "CMD-14"
+      "commandId": "CMD-22"
     },
     "EV-CORE": {
       "type": "file",
@@ -482,6 +496,7 @@
   "risks": [
     "Phase A is verified only with permanently labeled OFFLINE_FIXTURE data and cannot establish any live competition claim.",
     "A real 105-second continuous Demo recording is still absent even though the shorter formal Runtime E2E passes.",
+    "GitHub Actions requires a fine-grained UPSTREAM_REPO_TOKEN with read-only Contents access to the private EvoForge and BPP repositories; without it the upstream identity job fails closed.",
     "EvoForge completionRevision is null, so all live Phase B claims remain blocked.",
     "EvoForge f7f0259 passes 220 of 252 tests in the observed environment; 32 failures prevent a clean upstream gate.",
     "The StepFun credential used for the upstream smoke was exposed in chat and must be rotated; repository secret scans do not prove external rotation.",

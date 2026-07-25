@@ -161,3 +161,5 @@
 | Phase B 条目 | 0 | 0 | 0 | 15 | **BLOCKED**：`SOURCE_LOCK.json` 的 `completionRevision` 仍为 `null` |
 
 Phase A 的 PASS 证据仅适用于永久标记的 `OFFLINE_FIXTURE`。`completionRevision = null`、上游测试未全绿和 `ACCEPT` 不可表示仍阻断 Phase B。
+
+GitHub Actions 访问私有 EvoForge/BPP 时还需 `UPSTREAM_REPO_TOKEN`（两仓只读 Contents）。未配置时 upstream identity job 失败关闭；本地精确 SHA 验证通过不能代替该 CI job。

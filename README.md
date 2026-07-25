@@ -36,6 +36,7 @@ flowchart LR
 - ForgeProof Phase A 已实现：使用永久标记的 `OFFLINE_FIXTURE` 打通 Manifest、Validator、BPP Projector、持久 journal/outbox、统一 Shell、Demo reset 和正式 Runtime Playwright E2E。这些证据只证明融合基础可运行，不代表真实比赛 Run。
 - EvoForge 状态链完成并固定真实 SHA 后进入 Phase B：只新增 `LiveEvoRunSource` 和真实事件映射，不重写 Phase A 模块。
 - BPP 冻结基线为 `8e83fa9dda72b5a509b39457155eac45da4cebcb`；其 Playwright runner 是占位实现，融合方案只复用可靠的 `http_json_metric_v1`，不虚构 BPP 浏览器执行能力。
+- EvoForge 与 BPP 是私有上游时，ForgeProof Actions 的精确 checkout Gate 需要仓库 secret `UPSTREAM_REPO_TOKEN`；该 fine-grained PAT 只需对两个上游授予只读 Contents。缺失时 CI 明确失败，不降级为跳过。
 - “500 Agent”只表示编排上限。当前可复算压测是 500 个逻辑任务、单进程实测峰值 12、0 Provider 请求、0 模型调用；真实模型并发仍为 `NOT_RUN`。
 - 团队经历、青少年真实使用、反馈原话和官方双赛道资格必须来自真实材料，不能由模型生成。
 

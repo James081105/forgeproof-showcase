@@ -52,3 +52,13 @@ test("E2E preflight verifies the declared local runner without exposing paths", 
   assert.deepEqual(result.errors, []);
   assert.equal(JSON.stringify(result).includes(os.homedir()), false);
 });
+
+test("private upstream checkout fails clearly without the dedicated read token", async () => {
+  const workflow = await readFile(path.join(projectRoot, ".github", "workflows", "spec-ci.yml"), "utf8");
+  const tokenReferences = workflow.match(/secrets\.UPSTREAM_REPO_TOKEN/gu) ?? [];
+
+  assert.equal(tokenReferences.length, 3);
+  assert.match(workflow, /Require read access to private upstream repositories/u);
+  assert.match(workflow, /UPSTREAM_REPO_TOKEN must grant read-only Contents access/u);
+  assert.doesNotMatch(workflow, /token:\s*\$\{\{\s*github\.token\s*\}\}/u);
+});
