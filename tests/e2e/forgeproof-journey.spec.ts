@@ -33,6 +33,20 @@ test("single server-created run reaches Run, Result, public projection, and rese
   await expectHealthyLayout(page);
   await saveEvidence(page, testInfo, "01-home");
 
+  let createRequestCount = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/forgeproof/runs")) {
+      createRequestCount += 1;
+    }
+  });
+  await page.locator("#requirement").fill("界".repeat(101));
+  await page.locator("#style").fill("清晰、克制、适合长期使用");
+  await page.locator("#create-run").click();
+  await expect(page.locator("#requirement")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#requirement-error")).toContainText("101");
+  await expect(page).toHaveURL(/\/$/u);
+  expect(createRequestCount).toBe(0);
+
   await page.locator("#requirement").fill("做一个可筛选并收藏活动的青年发现页");
   await page.locator("#style").fill("清晰、克制、适合长期使用");
   const createResponsePromise = page.waitForResponse((response) =>
