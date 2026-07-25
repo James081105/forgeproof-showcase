@@ -1,6 +1,6 @@
 # Phase A / Phase B 验收与证据索引
 
-> 可执行代码基线：`e5fedacc775c48d44f8cf9c9b9a2c1187aa44896`
+> clean-clone 已验证基线：`5d2a97d253bcd626e92fe1321d980a67d5f2b39d`
 >
 > 分支：`codex/phase-a-core`
 >
@@ -37,6 +37,7 @@
 | `npm audit --audit-level=high` | `PASS` | 0 vulnerabilities |
 | `node scripts/secret-scan.mjs .` | `PASS` | 126 个文本文件、12 个证据二进制，0 opaque/finding |
 | `npm run source:verify` | `PASS/BLOCKED` | 两个上游 SHA/origin/HEAD/tracked-clean 通过；Phase A READY；Phase B 因 `completionRevision=null` 阻断 |
+| `npm run ci:clean-clone` | `PASS` | 新 clone 安装 17 个包，完整 Gate 与 clean-tree 通过 |
 
 ## Phase A Gate
 

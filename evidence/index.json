@@ -1,6 +1,6 @@
 {
   "schemaVersion": "forgeproof.acceptance-index.v1",
-  "baseRevision": "e5fedacc775c48d44f8cf9c9b9a2c1187aa44896",
+  "baseRevision": "5d2a97d253bcd626e92fe1321d980a67d5f2b39d",
   "branch": "codex/phase-a-core",
   "generatedAt": "2026-07-25T08:56:27.7361308Z",
   "allowedStatuses": [
@@ -35,7 +35,7 @@
     "provider": "codex",
     "reportedModel": "gpt-5.6-sol",
     "startedAt": "2026-07-25T08:56:27.7361308Z",
-    "completedAt": "2026-07-25T09:07:36.1560597Z",
+    "completedAt": "2026-07-25T09:12:25.9293145Z",
     "filesRead": [
       "AGENTS.md",
       "SOURCE_LOCK.json",
@@ -55,7 +55,7 @@
       "tests/gateway.test.ts",
       "tests/orchestrator.test.ts",
       "tests/security.test.ts",
-      "tests/runtime.test.ts",
+      "tests/runtime-integration.test.ts",
       "tests/e2e/forgeproof-journey.spec.ts",
       "E:/documents/evoforge-completion-audit-f7f0259/README.md",
       "E:/documents/evoforge-completion-audit-f7f0259/package.json",
@@ -71,7 +71,7 @@
       "evidence/index.json"
     ],
     "outputHashAlgorithm": "sha256 of UTF-8 JSON after deleting task.outputHash and serializing with JSON.stringify(value, null, 2) plus LF",
-    "outputHash": "0e02159e78663a127d4ff732c6affb572eaddc4ec55ccd7409609960265cd6b9"
+    "outputHash": "a59c295e5eb773f79a8315f613b2ae4e051412774317494a897107eea9006db2"
   },
   "commands": [
     {
@@ -206,6 +206,13 @@
       "cwd": "E:/documents/forgeproof-worktrees/phase-a-core",
       "status": "PASS",
       "summary": "formal persistent Runtime: desktop and Pixel 7, 6/6 passed; 101-code-point client rejection and three reset cycles passed; worktree delta NONE"
+    },
+    {
+      "id": "CMD-20",
+      "command": "$env:EVOFORGE_DIR='E:/documents/evoforge-q4'; $env:BPP_DIR='E:/documents/build-passport-pro'; npm run ci:clean-clone",
+      "cwd": "E:/documents/forgeproof-worktrees/phase-a-core",
+      "status": "PASS",
+      "summary": "clean clone at 5d2a97d253bcd626e92fe1321d980a67d5f2b39d installed 17 packages and passed typecheck, 106 tests, audit, secret scan, source-lock metadata, deterministic build, E2E dependency check, desktop/mobile E2E 6/6, and clean-tree verification"
     }
   ],
   "evidenceSources": {
@@ -275,7 +282,7 @@
     },
     "EV-RUNTIME": {
       "type": "file",
-      "path": "tests/runtime.test.ts"
+      "path": "tests/runtime-integration.test.ts"
     },
     "EV-E2E": {
       "type": "file",
@@ -296,6 +303,10 @@
     "EV-UPSTREAM-VERIFY": {
       "type": "command",
       "commandId": "CMD-18"
+    },
+    "EV-CLEAN-CLONE": {
+      "type": "command",
+      "commandId": "CMD-20"
     }
   },
   "phaseGates": [
@@ -319,7 +330,7 @@
       "phase": "A",
       "criterion": "Documented install, verify, reset, dev and demo commands exist",
       "status": "PASS",
-      "evidence": ["EV-PACKAGE"],
+      "evidence": ["EV-PACKAGE", "EV-CLEAN-CLONE"],
       "note": "package.json exposes forgeproof:install, forgeproof:verify, forgeproof:reset, forgeproof:dev, and forgeproof:demo."
     },
     {
@@ -327,7 +338,7 @@
       "phase": "A",
       "criterion": "Offline browser E2E, three reset cycles and cold start are reproducible",
       "status": "PASS",
-      "evidence": ["EV-PACKAGE", "EV-SHELL", "EV-RUNTIME", "EV-E2E", "EV-E2E-RUN", "EV-E2E-SCREENSHOTS"]
+      "evidence": ["EV-PACKAGE", "EV-SHELL", "EV-RUNTIME", "EV-E2E", "EV-E2E-RUN", "EV-E2E-SCREENSHOTS", "EV-CLEAN-CLONE"]
     },
     {
       "id": "A-SECURITY-01",
@@ -341,7 +352,7 @@
       "phase": "A",
       "criterion": "All Phase A development gates pass",
       "status": "PASS",
-      "evidence": ["EV-TARGETED", "EV-PACKAGE", "EV-RUNTIME", "EV-E2E", "EV-E2E-RUN"]
+      "evidence": ["EV-TARGETED", "EV-PACKAGE", "EV-RUNTIME", "EV-E2E", "EV-E2E-RUN", "EV-CLEAN-CLONE"]
     },
     {
       "id": "B-SOURCE-01",
