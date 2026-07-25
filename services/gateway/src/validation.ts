@@ -88,7 +88,7 @@ export async function requireEmptyBody(request: IncomingMessage, limit: number):
 }
 
 export function parseLastEventId(value: string | undefined): number {
-  if (value === undefined || value === "") return 0;
+  if (value === undefined || value === "") return -1;
   if (!/^(0|[1-9]\d*)$/u.test(value)) {
     throw new GatewayHttpError(400, "INPUT_INVALID", "Last-Event-ID must be an event sequence number");
   }

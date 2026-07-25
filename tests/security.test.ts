@@ -101,6 +101,18 @@ test("secret scan accepts empty and environment-backed example settings", () => 
   assert.deepEqual(findings, []);
 });
 
+test("secret scan distinguishes runtime lease tokens from hardcoded string values", () => {
+  const secretName = ["to", "ken"].join("");
+  const hardcodedValue = ["hardcoded", "browser", "credential", "value"].join("-");
+  assert.deepEqual(scanText("lease.ts", [
+    "interface Lease { token: string }",
+    "const lease = { token: randomUUID() };",
+    "function renew(token: string) { return token; }"
+  ].join("\n")), []);
+  assert.equal(scanText("browser.js", `const ${secretName} = ${JSON.stringify(hardcodedValue)};`).length, 1);
+  assert.equal(scanText(".env", `${secretName.toUpperCase()}=${"a".repeat(32)}`).length, 1);
+});
+
 test("the repository passes its own secret scan", async () => {
   const result = await scanTree(projectRoot);
   assert.deepEqual(result.findings, []);

@@ -11,14 +11,18 @@ export class GatewayHttpError extends Error {
   readonly status: number;
   readonly code: string;
   readonly retryable: boolean;
-  readonly runId?: string;
-  readonly allow?: string;
+  readonly runId: string | undefined;
+  readonly allow: string | undefined;
 
   constructor(
     status: number,
     code: string,
     message: string,
-    options: { retryable?: boolean; runId?: string; allow?: string } = {}
+    options: {
+      retryable?: boolean | undefined;
+      runId?: string | undefined;
+      allow?: string | undefined;
+    } = {}
   ) {
     super(message);
     this.name = "GatewayHttpError";

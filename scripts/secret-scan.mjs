@@ -75,6 +75,19 @@ function isPlaceholder(value) {
   return false;
 }
 
+function isCodeExpression(relativePath, value) {
+  if (!/\.(?:[cm]?[jt]sx?)$/i.test(relativePath)) return false;
+  const normalized = value.trim();
+  if ((normalized.startsWith('"') && normalized.endsWith('"')) ||
+      (normalized.startsWith("'") && normalized.endsWith("'")) ||
+      (normalized.startsWith("`") && normalized.endsWith("`"))) {
+    return false;
+  }
+  if (/^[A-Za-z_$][\w$]*\([^\r\n]*\)[,;]?$/u.test(normalized)) return true;
+  const expression = normalized.replace(/[,;):]*$/u, "");
+  return /^(?:[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*|!?\.[A-Za-z_$][\w$]*)+)$/u.test(expression);
+}
+
 function isLocalEndpoint(value) {
   const normalized = stripQuotes(value).trim();
   try {
@@ -108,7 +121,7 @@ export function scanText(relativePath, text) {
     text,
     "HARDCODED_SECRET",
     SECRET_ASSIGNMENT,
-    (match) => !isPlaceholder(match[1])
+    (match) => !isPlaceholder(match[1]) && !isCodeExpression(relativePath, match[1])
   );
   addMatches(
     findings,

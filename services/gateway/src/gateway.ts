@@ -294,13 +294,13 @@ export function createGatewayHandler(
       "X-Content-Type-Options": "nosniff"
     });
     response.flushHeaders();
-    let previousSequence = 0;
+    let previousSequence = -1;
     for await (const event of events) {
       if (response.destroyed || request.destroyed) break;
       if (
         event.runId !== runId ||
         !Number.isSafeInteger(event.seq) ||
-        event.seq < 1 ||
+        event.seq < 0 ||
         event.seq <= previousSequence
       ) {
         throw new GatewayHttpError(502, "EVO_INVALID_RESPONSE", "Run source returned an invalid response", { runId });
@@ -338,15 +338,23 @@ export function createGatewayHandler(
 
   async function handleMetrics(response: ServerResponse, runId: string): Promise<void> {
     const proof = await proofFor(runId);
+    const claimPass = (key: string): 0 | 1 =>
+      proof.claims.find((claim) => claim.claimKey === key)?.status === "PASS" ? 1 : 0;
     sendJson(response, 200, {
       run_id: runId,
       manifest_hash: proof.manifestHash,
+      source_mode: proof.sourceMode,
+      proof_valid: proof.valid ? 1 : 0,
       autonomous_rounds: proof.metrics.autonomousRounds,
       human_events_between_rounds: proof.metrics.humanEventsBetweenRounds,
       asset_regeneration_count: proof.metrics.assetRegenerationCount,
       code_repair_count: proof.metrics.codeRepairCount,
       unattended_minutes: proof.metrics.unattendedMinutes,
-      final_gate_passed: proof.sourceMode === "OFFLINE_FIXTURE" ? 0 : proof.metrics.finalGatePassed
+      final_gate_passed: proof.sourceMode === "OFFLINE_FIXTURE" ? 0 : proof.metrics.finalGatePassed,
+      autonomous_loop_claim_pass: claimPass("autonomous_loop"),
+      multimodal_asset_repair_claim_pass: claimPass("multimodal_asset_repair"),
+      interaction_code_repair_claim_pass: claimPass("interaction_code_repair"),
+      long_run_stability_claim_pass: claimPass("long_run_stability")
     });
   }
 
@@ -439,7 +447,7 @@ export function createGatewayHandler(
 
       const runMatch = RUN_PATH.exec(pathname);
       if (runMatch) {
-        runId = decodeRunId(runMatch[1]);
+        runId = decodeRunId(runMatch[1]!);
         const action = runMatch[2];
         if (!action) {
           if (request.method !== "GET") throw methodNotAllowed(["GET"]);
@@ -467,7 +475,7 @@ export function createGatewayHandler(
 
       const proofMatch = PROOF_METRICS_PATH.exec(pathname);
       if (proofMatch) {
-        runId = decodeRunId(proofMatch[1]);
+        runId = decodeRunId(proofMatch[1]!);
         if (request.method !== "GET") throw methodNotAllowed(["GET"]);
         await handleMetrics(response, runId);
         return;

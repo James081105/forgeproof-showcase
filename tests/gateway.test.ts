@@ -294,12 +294,18 @@ test("GET run, result, and metrics expose server facts without publishing fixtur
   assert.deepEqual(await json(metricsResponse), {
     run_id: "run_fixture_01",
     manifest_hash: "a".repeat(64),
+    source_mode: "OFFLINE_FIXTURE",
+    proof_valid: 1,
     autonomous_rounds: 3,
     human_events_between_rounds: 0,
     asset_regeneration_count: 1,
     code_repair_count: 1,
     unattended_minutes: 63,
-    final_gate_passed: 0
+    final_gate_passed: 0,
+    autonomous_loop_claim_pass: 0,
+    multimodal_asset_repair_claim_pass: 0,
+    interaction_code_repair_claim_pass: 0,
+    long_run_stability_claim_pass: 0
   });
 });
 

@@ -115,7 +115,7 @@ export type AdminAction = "SYNC" | "FINALIZE" | "DEMO_RESET";
 
 export interface AuthorizationContext {
   headers: IncomingHttpHeaders;
-  remoteAddress?: string;
+  remoteAddress?: string | undefined;
 }
 
 export interface GatewayAuthorizer {
