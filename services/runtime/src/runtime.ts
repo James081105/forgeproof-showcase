@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import {
   createGatewayServer,
   type AdminAction,
@@ -17,7 +18,12 @@ import {
   type PublicPassport
 } from "../../gateway/src/index.ts";
 import type { ForgeProofProof, SourceMode } from "../../../packages/contracts/src/index.ts";
-import { FixtureRunSource, type EvoRunSource } from "../../../packages/evo-adapter/src/index.ts";
+import {
+  FixtureRunSource,
+  RecordedActualRunSource,
+  type EvoRunSource
+} from "../../../packages/evo-adapter/src/index.ts";
+import { validateManifest } from "../../proof-api/src/index.ts";
 import type { ProjectionJournalEntry } from "../../bpp-sync/index.ts";
 import {
   resolveRuntimeOptions,
@@ -26,6 +32,7 @@ import {
 } from "./config.ts";
 import { PersistentProofStore } from "./proof-store.ts";
 import { PersistentProjectionService } from "./projection-service.ts";
+import { RecordedRuntimeRunSource } from "./recorded-run-source.ts";
 
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 export const FIXTURE_PUBLIC_SLUG = "fixture-proof-shell";
@@ -124,14 +131,34 @@ export class ForgeProofRuntime {
     await mkdir(config.stateDir, { recursive: true });
     if (composition) return new ForgeProofRuntime({ config, composition });
 
+    const built = config.runSource === "recorded"
+      ? await ForgeProofRuntime.#openRecordedComposition(config)
+      : await ForgeProofRuntime.#openFixtureComposition(config);
+    return new ForgeProofRuntime({ config, composition: built });
+  }
+
+  static #bppOptions(
+    config: ResolvedForgeProofRuntimeOptions
+  ): { bppUrl: string; bppTeamToken: string } | Record<string, never> {
+    return config.bppUrl && config.bppTeamToken
+      ? { bppUrl: config.bppUrl, bppTeamToken: config.bppTeamToken }
+      : {};
+  }
+
+  static async #openFixtureComposition(
+    config: ResolvedForgeProofRuntimeOptions
+  ): Promise<RuntimeComposition> {
     const runSource = new FixtureRunSource({ fixtureRoot: config.fixtureRoot, stateRoot: config.stateDir });
-    const proofStore = new PersistentProofStore({ runSource, runRoot: config.fixtureRoot, stateDir: config.stateDir });
+    const proofStore = new PersistentProofStore({
+      runSource,
+      stateDir: config.stateDir,
+      sourceMode: "OFFLINE_FIXTURE",
+      runRoot: () => config.fixtureRoot
+    });
     const projection = await PersistentProjectionService.open({
       stateDir: config.stateDir,
       runSource,
-      ...(config.bppUrl && config.bppTeamToken
-        ? { bppUrl: config.bppUrl, bppTeamToken: config.bppTeamToken }
-        : {})
+      ...ForgeProofRuntime.#bppOptions(config)
     });
     const publicEvidenceSource: GatewayPublicEvidenceSource = {
       getBySlug: async (slug) => {
@@ -140,22 +167,64 @@ export class ForgeProofRuntime {
         return runId ? { slug, runId } : null;
       }
     };
-    return new ForgeProofRuntime({
-      config,
-      composition: {
-        runSource,
-        proofStore,
-        projection,
-        publicEvidenceSource,
-        resetChecks: async () => {
-          const journal = await projection.journalSnapshot();
-          return {
-            outboxCleared: Object.keys(journal.outbox).length === 0,
-            sourceOfflineFixture: runSource.mode === "OFFLINE_FIXTURE"
-          };
-        }
+    return {
+      runSource,
+      proofStore,
+      projection,
+      publicEvidenceSource,
+      resetChecks: async () => {
+        const journal = await projection.journalSnapshot();
+        return {
+          outboxCleared: Object.keys(journal.outbox).length === 0,
+          sourceOfflineFixture: runSource.mode === "OFFLINE_FIXTURE"
+        };
       }
+    };
+  }
+
+  static async #openRecordedComposition(
+    config: ResolvedForgeProofRuntimeOptions
+  ): Promise<RuntimeComposition> {
+    const recorded = config.recorded;
+    if (!recorded) {
+      throw new TypeError("recorded run source configuration is required for FORGEPROOF_RUN_SOURCE=recorded");
+    }
+    const recordedSource = new RecordedActualRunSource({
+      bundleRoot: recorded.bundleRoot,
+      bundleSha256: recorded.bundleSha256,
+      sourceLockPath: config.sourceLockPath,
+      validateManifest,
+      allowTestFixture: recorded.allowTestFixture
     });
+    const runSource = new RecordedRuntimeRunSource(recordedSource);
+    const proofStore = new PersistentProofStore({
+      runSource,
+      stateDir: config.stateDir,
+      sourceMode: "RECORDED_ACTUAL_RUN",
+      runRoot: (manifest) => join(recorded.bundleRoot, "runs", manifest.runId),
+      validatorOptions: (manifest) => ({
+        expectedChainHead: manifest.eventChain.headHash,
+        expectedEventCount: manifest.eventChain.eventCount
+      })
+    });
+    const projection = await PersistentProjectionService.open({
+      stateDir: config.stateDir,
+      runSource,
+      ...ForgeProofRuntime.#bppOptions(config)
+    });
+    return {
+      runSource,
+      proofStore,
+      projection,
+      resetChecks: async () => {
+        const journal = await projection.journalSnapshot();
+        return {
+          outboxCleared: Object.keys(journal.outbox).length === 0,
+          sourceRecordedActualRun: runSource.mode === "RECORDED_ACTUAL_RUN",
+          recordedEvidenceIntact: (await runSource.latestRunId()) !== null
+        };
+      }
+    };
   }
 
   async start(): Promise<{ host: string; port: number; url: string }> {

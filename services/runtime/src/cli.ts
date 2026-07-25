@@ -15,7 +15,7 @@ if (!["dev", "demo", "reset"].includes(command)) {
   } else {
     if (command === "demo") await runtime.reset();
     const address = await runtime.start();
-    process.stdout.write(`ForgeProof OFFLINE_FIXTURE: ${address.url}\n`);
+    process.stdout.write(`ForgeProof ${runtime.runSource.mode}: ${address.url}\n`);
     const shutdown = async (): Promise<void> => {
       await runtime.stop();
       process.exit(0);

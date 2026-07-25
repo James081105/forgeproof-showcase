@@ -1,9 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ForgeProofProof } from "../../../packages/contracts/src/index.ts";
-import type { FixtureRunSource } from "../../../packages/evo-adapter/src/index.ts";
-import { compileProof } from "../../proof-api/src/index.ts";
+import type { ForgeProofProof, RunManifest, SourceMode } from "../../../packages/contracts/src/index.ts";
+import { compileProof, type ValidatorOptions } from "../../proof-api/src/index.ts";
+
+export interface ProofManifestSource {
+  manifest(runId: string): Promise<RunManifest>;
+}
+
+export interface PersistentProofStoreOptions {
+  runSource: ProofManifestSource;
+  stateDir: string;
+  sourceMode: SourceMode;
+  runRoot: (manifest: RunManifest) => string;
+  validatorOptions?: (manifest: RunManifest) => ValidatorOptions;
+}
 
 async function atomicWriteJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
@@ -30,12 +41,12 @@ function sameProof(left: ForgeProofProof, right: ForgeProofProof): boolean {
     JSON.stringify(left.validationErrors) === JSON.stringify(right.validationErrors);
 }
 
-function isCachedProof(value: unknown, runId: string): value is ForgeProofProof {
+function isCachedProof(value: unknown, runId: string, sourceMode: SourceMode): value is ForgeProofProof {
   const proof = value as Partial<ForgeProofProof> | null;
   return proof !== null && typeof proof === "object" &&
     proof.schemaVersion === "forgeproof.proof.v1" &&
     proof.runId === runId &&
-    proof.sourceMode === "OFFLINE_FIXTURE" &&
+    proof.sourceMode === sourceMode &&
     typeof proof.manifestHash === "string" && /^[a-f0-9]{64}$/u.test(proof.manifestHash) &&
     typeof proof.computedAt === "string" && Number.isFinite(Date.parse(proof.computedAt)) &&
     Array.isArray(proof.claims) && Array.isArray(proof.validationErrors) &&
@@ -43,23 +54,34 @@ function isCachedProof(value: unknown, runId: string): value is ForgeProofProof 
 }
 
 export class PersistentProofStore {
-  readonly #runSource: FixtureRunSource;
-  readonly #runRoot: string;
+  readonly #runSource: ProofManifestSource;
+  readonly #sourceMode: SourceMode;
+  readonly #runRoot: (manifest: RunManifest) => string;
+  readonly #validatorOptions: (manifest: RunManifest) => ValidatorOptions;
   readonly #proofRoot: string;
 
-  constructor(options: { runSource: FixtureRunSource; runRoot: string; stateDir: string }) {
+  constructor(options: PersistentProofStoreOptions) {
     this.#runSource = options.runSource;
+    this.#sourceMode = options.sourceMode;
     this.#runRoot = options.runRoot;
+    this.#validatorOptions = options.validatorOptions ?? (() => ({}));
     this.#proofRoot = join(options.stateDir, "proofs");
   }
 
   async getProof(runId: string): Promise<ForgeProofProof> {
     const manifest = await this.#runSource.manifest(runId);
-    const fresh = await compileProof(manifest, this.#runRoot, new Date().toISOString());
+    const fresh = await compileProof(
+      manifest,
+      this.#runRoot(manifest),
+      new Date().toISOString(),
+      this.#validatorOptions(manifest)
+    );
     const path = this.#proofPath(runId);
     try {
       const cached = JSON.parse(await readFile(path, "utf8")) as unknown;
-      if (isCachedProof(cached, runId) && sameProof(cached, fresh)) return structuredClone(cached);
+      if (isCachedProof(cached, runId, this.#sourceMode) && sameProof(cached, fresh)) {
+        return structuredClone(cached);
+      }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
     }

@@ -1,7 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ForgeProofProof, RunManifest } from "../../../packages/contracts/src/index.ts";
-import type { FixtureRunSource } from "../../../packages/evo-adapter/src/index.ts";
 import type {
   FinalizeOutcome,
   GatewayProof,
@@ -37,6 +36,10 @@ class UnavailableBppClient implements BppClient {
   async decideClaim(): Promise<never> { return this.#unavailable(); }
   async compileClaim(): Promise<never> { return this.#unavailable(); }
   async createSnapshot(): Promise<never> { return this.#unavailable(); }
+}
+
+interface ProjectionManifestSource {
+  manifest(runId: string): Promise<RunManifest>;
 }
 
 const CLAIM_METRICS = [
@@ -168,11 +171,11 @@ export class PersistentProjectionService implements GatewayProjectionService {
   readonly journalPath: string;
   readonly #client: BppClient;
   readonly #configured: boolean;
-  readonly #runSource: FixtureRunSource;
+  readonly #runSource: ProjectionManifestSource;
   #projector!: BppProjector;
   #operationTail: Promise<void> = Promise.resolve();
 
-  private constructor(journalPath: string, client: BppClient, runSource: FixtureRunSource, configured: boolean) {
+  private constructor(journalPath: string, client: BppClient, runSource: ProjectionManifestSource, configured: boolean) {
     this.journalPath = journalPath;
     this.#client = client;
     this.#runSource = runSource;
@@ -181,7 +184,7 @@ export class PersistentProjectionService implements GatewayProjectionService {
 
   static async open(options: {
     stateDir: string;
-    runSource: FixtureRunSource;
+    runSource: ProjectionManifestSource;
     bppUrl?: string;
     bppTeamToken?: string;
   }): Promise<PersistentProjectionService> {

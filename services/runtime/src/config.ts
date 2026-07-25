@@ -1,6 +1,16 @@
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+const HEX_64 = /^[a-f0-9]{64}$/u;
+
+export type RunSourceKind = "fixture" | "recorded";
+
+export interface RecordedRunSourceConfig {
+  bundleRoot: string;
+  bundleSha256: string;
+  allowTestFixture: boolean;
+}
+
 export interface ForgeProofRuntimeOptions {
   repoRoot: string;
   stateDir?: string;
@@ -10,6 +20,11 @@ export interface ForgeProofRuntimeOptions {
   port?: number;
   bppUrl?: string;
   bppTeamToken?: string;
+  runSource?: RunSourceKind;
+  sourceLockPath?: string;
+  recordedBundleRoot?: string;
+  recordedBundleSha256?: string;
+  recordedAllowTestFixture?: boolean;
 }
 
 export interface ResolvedForgeProofRuntimeOptions {
@@ -21,6 +36,9 @@ export interface ResolvedForgeProofRuntimeOptions {
   port: number;
   bppUrl?: string;
   bppTeamToken?: string;
+  runSource: RunSourceKind;
+  sourceLockPath: string;
+  recorded?: RecordedRunSourceConfig;
 }
 
 function defaultStateDir(environment: NodeJS.ProcessEnv): string {
@@ -36,6 +54,41 @@ function portFrom(value: number | string | undefined): number {
     throw new TypeError("ForgeProof port must be an integer between 0 and 65535");
   }
   return port;
+}
+
+function resolveRunSourceKind(
+  options: ForgeProofRuntimeOptions,
+  environment: NodeJS.ProcessEnv
+): RunSourceKind {
+  const raw = options.runSource ?? environment.FORGEPROOF_RUN_SOURCE;
+  if (raw === undefined || raw === "") return "fixture";
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === "fixture" || normalized === "offline_fixture") return "fixture";
+  if (normalized === "recorded" || normalized === "recorded_actual_run") return "recorded";
+  throw new TypeError(
+    `FORGEPROOF_RUN_SOURCE must be "fixture" or "recorded" (received ${JSON.stringify(raw)})`
+  );
+}
+
+function resolveRecorded(
+  options: ForgeProofRuntimeOptions,
+  environment: NodeJS.ProcessEnv
+): RecordedRunSourceConfig {
+  const bundleRoot = options.recordedBundleRoot ?? environment.FORGEPROOF_RECORDED_BUNDLE_ROOT;
+  if (typeof bundleRoot !== "string" || bundleRoot.trim() === "") {
+    throw new TypeError(
+      "FORGEPROOF_RUN_SOURCE=recorded requires FORGEPROOF_RECORDED_BUNDLE_ROOT to be set"
+    );
+  }
+  const bundleSha256 = options.recordedBundleSha256 ?? environment.FORGEPROOF_RECORDED_BUNDLE_SHA256;
+  if (typeof bundleSha256 !== "string" || !HEX_64.test(bundleSha256)) {
+    throw new TypeError(
+      "FORGEPROOF_RUN_SOURCE=recorded requires a 64-character FORGEPROOF_RECORDED_BUNDLE_SHA256"
+    );
+  }
+  const allowTestFixture =
+    options.recordedAllowTestFixture ?? environment.FORGEPROOF_RECORDED_ALLOW_TEST_FIXTURE === "1";
+  return { bundleRoot: resolve(bundleRoot), bundleSha256, allowTestFixture };
 }
 
 export function resolveRuntimeOptions(
@@ -55,6 +108,11 @@ export function resolveRuntimeOptions(
     throw new TypeError("BPP_URL and BPP_TEAM_TOKEN must be configured together");
   }
 
+  const runSource = resolveRunSourceKind(options, environment);
+  const sourceLockPath = resolve(
+    options.sourceLockPath ?? environment.FORGEPROOF_SOURCE_LOCK ?? join(repoRoot, "SOURCE_LOCK.json")
+  );
+
   return {
     repoRoot,
     stateDir: resolve(options.stateDir ?? defaultStateDir(environment)),
@@ -62,6 +120,9 @@ export function resolveRuntimeOptions(
     shellRoot: resolve(options.shellRoot ?? join(repoRoot, "apps", "forgeproof-shell", "public")),
     host,
     port: portFrom(options.port ?? environment.FORGEPROOF_PORT),
-    ...(bppUrl && bppTeamToken ? { bppUrl, bppTeamToken } : {})
+    runSource,
+    sourceLockPath,
+    ...(bppUrl && bppTeamToken ? { bppUrl, bppTeamToken } : {}),
+    ...(runSource === "recorded" ? { recorded: resolveRecorded(options, environment) } : {})
   };
 }
