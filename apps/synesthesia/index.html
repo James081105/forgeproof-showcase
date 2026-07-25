@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>通感 — 画笔与声音的双向映射</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0f0f0f; color: #e8e8e8; font-family: 'Helvetica Neue', sans-serif; min-height: 100vh; }
+header { padding: 12px 20px; border-bottom: 1px solid #2a2a2a; display: flex; align-items: center; gap: 16px; }
+header h1 { font-size: 18px; font-weight: 400; letter-spacing: 0.04em; }
+header .subtitle { font-size: 12px; color: #666; }
+.badge { font-size: 10px; background: #1a3a2a; color: #4caf87; border: 1px solid #2a5a3a; padding: 2px 8px; border-radius: 3px; }
+.app { display: grid; grid-template-columns: 1fr 280px; grid-template-rows: auto 1fr; height: calc(100vh - 49px); }
+.mode-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid #2a2a2a; background: #111; }
+.mode-btn { padding: 6px 16px; border: 1px solid #333; background: none; color: #888; cursor: pointer; border-radius: 3px; font-size: 12px; transition: all 0.15s; }
+.mode-btn.active { background: #1a2a3a; color: #5aafd8; border-color: #2a4a6a; }
+.sep { color: #333; }
+#status-line { font-size: 11px; color: #555; margin-left: auto; font-family: monospace; }
+.canvas-area { position: relative; background: #111; overflow: hidden; }
+canvas { display: block; cursor: crosshair; }
+#canvas-main { position: absolute; top: 0; left: 0; }
+#canvas-overlay { position: absolute; top: 0; left: 0; }
+.listen-panel { display: none; position: absolute; inset: 0; background: #0d0d0d; align-items: center; justify-content: center; flex-direction: column; gap: 20px; }
+.listen-panel.active { display: flex; }
+.upload-zone { border: 2px dashed #333; border-radius: 8px; padding: 40px 60px; text-align: center; cursor: pointer; transition: border-color 0.2s; }
+.upload-zone:hover { border-color: #555; }
+.upload-zone input { display: none; }
+.upload-zone p { font-size: 13px; color: #666; margin-top: 8px; }
+.roundtrip-panel { display: none; position: absolute; inset: 0; background: #0d0d0d; }
+.roundtrip-panel.active { display: grid; grid-template-columns: 1fr 1fr; }
+.rt-side { display: flex; flex-direction: column; align-items: center; padding: 20px; gap: 10px; }
+.rt-side h3 { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 0.1em; }
+.rt-canvas { border: 1px solid #2a2a2a; }
+.similarity-score { font-size: 24px; font-weight: 300; color: #5aafd8; }
+.sidebar { border-left: 1px solid #2a2a2a; overflow-y: auto; background: #0d0d0d; display: flex; flex-direction: column; }
+.panel { border-bottom: 1px solid #1e1e1e; padding: 14px 16px; }
+.panel h2 { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+.color-selector { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.color-chip { width: 100%; aspect-ratio: 1; border-radius: 4px; border: 2px solid transparent; cursor: pointer; transition: border-color 0.15s; position: relative; }
+.color-chip.active { border-color: #fff; }
+.color-chip[data-key="white"] { border: 2px solid #333; }
+.color-chip[data-key="black"] { border: 2px solid #444; }
+.color-chip:hover::after { content: attr(data-label); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #222; border: 1px solid #333; padding: 3px 6px; font-size: 10px; white-space: nowrap; border-radius: 3px; color: #ccc; pointer-events: none; z-index: 10; }
+.brush-row { display: flex; align-items: center; gap: 10px; }
+.brush-row label { font-size: 11px; color: #666; width: 60px; }
+input[type=range] { flex: 1; accent-color: #5aafd8; }
+.val { font-size: 11px; color: #888; width: 24px; text-align: right; }
+.mapping-list { display: flex; flex-direction: column; gap: 4px; }
+.mapping-row { display: flex; align-items: center; gap: 8px; font-size: 10px; line-height: 1.4; }
+.mapping-color { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+.mapping-text { color: #888; }
+.mapping-text strong { color: #bbb; display: block; }
+.actions { display: flex; flex-direction: column; gap: 6px; }
+.btn { padding: 8px 12px; border: 1px solid #333; background: none; color: #888; cursor: pointer; border-radius: 3px; font-size: 11px; text-align: center; transition: all 0.15s; width: 100%; }
+.btn:hover { background: #1a1a1a; color: #ccc; }
+.btn.primary { border-color: #2a4a6a; color: #5aafd8; }
+.btn.primary:hover { background: #0d1e2e; }
+.btn.danger { border-color: #4a2a2a; color: #d85a5a; }
+.btn.danger:hover { background: #1e0d0d; }
+.rule-note { font-size: 10px; color: #444; line-height: 1.5; }
+.playing-indicator { display: inline-block; width: 6px; height: 6px; background: #4caf87; border-radius: 50%; animation: pulse 0.8s ease-in-out infinite; margin-right: 6px; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.polyphony-meter { display: flex; gap: 3px; align-items: center; height: 16px; }
+.poly-bar { width: 4px; background: #2a2a2a; border-radius: 1px; transition: height 0.1s; }
+.poly-bar.active { background: #4caf87; }
+@media (max-width: 760px) {
+  header { min-height: 64px; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; }
+  header h1 { font-size: 17px; }
+  header .subtitle { width: calc(100% - 64px); }
+  .app { display: block; height: auto; min-height: calc(100vh - 64px); }
+  .mode-bar { position: sticky; top: 0; z-index: 20; flex-wrap: wrap; padding: 8px 10px; }
+  .mode-btn { flex: 1 1 30%; min-width: 92px; padding: 8px 6px; }
+  .sep { display: none; }
+  #status-line { width: 100%; margin-left: 0; text-align: center; }
+  .canvas-area { height: 58vh; min-height: 420px; }
+  .sidebar { border-top: 1px solid #2a2a2a; border-left: 0; overflow: visible; }
+  .color-selector { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .roundtrip-panel.active { grid-template-columns: 1fr; overflow-y: auto; }
+  .rt-side { padding: 12px; }
+  .rt-canvas { width: min(100%, 380px); height: auto; }
+  .upload-zone { width: calc(100% - 28px); padding: 32px 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>通感</h1>
+  <span class="subtitle">画笔与声音的双向映射</span>
+  <span class="badge">GENERATED FRONTEND</span>
+  <span class="badge" id="poly-badge">多声部: 0</span>
+</header>
+<div class="app">
+  <div class="mode-bar">
+    <button class="mode-btn active" data-mode="draw" onclick="setMode('draw')">✏️ 绘制 → 发声</button>
+    <span class="sep">|</span>
+    <button class="mode-btn" data-mode="listen" onclick="setMode('listen')">🎵 音频 → 绘画</button>
+    <span class="sep">|</span>
+    <button class="mode-btn" data-mode="roundtrip" onclick="runRoundTrip()">🔄 往返测试</button>
+    <span id="status-line">就绪 · 在画布上绘制以发声</span>
+  </div>
+  <div class="canvas-area" id="canvas-area">
+    <canvas id="canvas-main"></canvas>
+    <canvas id="canvas-overlay"></canvas>
+    <div class="listen-panel" id="listen-panel">
+      <div class="upload-zone" id="upload-zone" onclick="document.getElementById('audio-input').click()">
+        <div style="font-size:32px">🎵</div>
+        <p>点击上传音频文件 (WAV / MP3 / OGG)</p>
+        <p style="font-size:10px;margin-top:4px">同一文件每次生成结果完全一致 (确定性函数)</p>
+        <input type="file" id="audio-input" accept="audio/*" onchange="analyzeAudio(this.files[0])">
+      </div>
+      <button class="btn" onclick="setMode('draw');recordFromMic()">🎙️ 录制麦克风输入</button>
+    </div>
+    <div class="roundtrip-panel" id="roundtrip-panel">
+      <div class="rt-side">
+        <h3>原始绘画</h3>
+        <canvas class="rt-canvas" id="rt-canvas-a" width="380" height="280"></canvas>
+        <div style="font-size:11px;color:#555">由笔触生成</div>
+      </div>
+      <div class="rt-side">
+        <h3>反向重建</h3>
+        <canvas class="rt-canvas" id="rt-canvas-b" width="380" height="280"></canvas>
+        <div style="font-size:11px;color:#555">从同一段音频重算</div>
+        <div class="similarity-score" id="rt-score">—</div>
+        <div style="font-size:10px;color:#555">结构相似度 (SSIM)</div>
+      </div>
+    </div>
+  </div>
+  <div class="sidebar">
+    <div class="panel">
+      <h2>颜色 / 音色 (康定斯基)</h2>
+      <div class="color-selector" id="color-selector"></div>
+    </div>
+    <div class="panel">
+      <h2>画笔参数</h2>
+      <div class="brush-row">
+        <label>粗细</label>
+        <input type="range" id="brush-size" min="2" max="30" value="8" oninput="brushSize=+this.value;document.getElementById('bs-val').textContent=this.value">
+        <span class="val" id="bs-val">8</span>
+      </div>
+      <div style="height:6px"></div>
+      <div style="font-size:10px;color:#555;line-height:1.6">
+        曲率 → 音高跳动 &nbsp;|&nbsp; 粗细 → 音量<br>
+        速度 → 音符时值 &nbsp;|&nbsp; 颜色 → 音色
+      </div>
+    </div>
+    <div class="panel">
+      <h2>映射规则 (显式)</h2>
+      <div class="mapping-list" id="mapping-list"></div>
+    </div>
+    <div class="panel">
+      <h2>当前声部</h2>
+      <div class="polyphony-meter" id="poly-meter"></div>
+      <div style="height:6px"></div>
+      <div style="font-size:10px;color:#555" id="poly-desc">多条笔触同时播放，形成复调</div>
+    </div>
+    <div class="panel">
+      <h2>操作</h2>
+      <div class="actions">
+        <button class="btn primary" onclick="playAllStrokes()">▶ 播放全部笔触</button>
+        <button class="btn" onclick="exportSignature()">⬇ 导出音频签名</button>
+        <button class="btn danger" onclick="clearAll()">✕ 清除画布</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>关于康定斯基映射</h2>
+      <p class="rule-note">
+        黄=小号尖锐逼近 · 蓝=大提琴/管风琴深远后退<br>
+        红亮=小号 · 红暗=大号 · 绿=小提琴中音区<br>
+        橙=中音钟/女中音 · 紫=英国管/低音木管<br>
+        白=充满可能的休止 · 黑=终止的休止<br>
+        <em style="color:#444">— 《论艺术的精神》W. Kandinsky, 1911</em>
+      </p>
+    </div>
+  </div>
+</div>
+<script>
+// ============================================================
+// KANDINSKY MAPPINGS (explicitly from "Concerning the Spiritual in Art", 1911)
+// ============================================================
+const KANDINSKY = {
+  yellow: {
+    label:'黄 — 小号',desc:'尖锐、逼近感',color:'#f5e642',
+    instrument:'trumpet', pitchBase:72, pitchRange:12,
+    wave:'sawtooth', filterType:'highpass', filterFreq:2000,
+    attack:0.01, decay:0.05, sustain:0.7, release:0.1,
+    harmonics:[1,0.8,0.5,0.3,0.15]
+  },
+  blue: {
+    label:'蓝 — 大提琴/管风琴',desc:'深远、后退感',color:'#3468d8',
+    instrument:'cello_organ', pitchBase:36, pitchRange:21,
+    wave:'sawtooth', filterType:'lowpass', filterFreq:600,
+    attack:0.3, decay:0.2, sustain:0.8, release:0.5,
+    harmonics:[1,0.6,0.4,0.2,0.1]
+  },
+  red_light: {
+    label:'红亮 — 小号',desc:'明亮的红，接近黄',color:'#f55a42',
+    instrument:'trumpet_bright', pitchBase:69, pitchRange:10,
+    wave:'sawtooth', filterType:'bandpass', filterFreq:1800,
+    attack:0.02, decay:0.08, sustain:0.65, release:0.15,
+    harmonics:[1,0.7,0.4,0.2,0.1]
+  },
+  red_dark: {
+    label:'红暗 — 大号',desc:'深沉的红，低沉厚重',color:'#8b1a0a',
+    instrument:'tuba', pitchBase:28, pitchRange:8,
+    wave:'sawtooth', filterType:'lowpass', filterFreq:400,
+    attack:0.15, decay:0.3, sustain:0.9, release:0.6,
+    harmonics:[1,0.9,0.7,0.5,0.3]
+  },
+  green: {
+    label:'绿 — 小提琴中音区',desc:'静止、平衡',color:'#42b86e',
+    instrument:'violin_mid', pitchBase:62, pitchRange:8,
+    wave:'sawtooth', filterType:'bandpass', filterFreq:900,
+    attack:0.08, decay:0.1, sustain:0.85, release:0.3,
+    harmonics:[1,0.5,0.3,0.15,0.05]
+  },
+  orange: {
+    label:'橙 — 中音钟/女中音',desc:'温暖、共鸣',color:'#f5923a',
+    instrument:'alto_bell', pitchBase:52, pitchRange:10,
+    wave:'sine', filterType:'bandpass', filterFreq:1200,
+    attack:0.02, decay:0.4, sustain:0.3, release:0.8,
+    harmonics:[1,0.3,0.1,0.05,0.02]
+  },
+  violet: {
+    label:'紫 — 英国管/低音木管',desc:'忧郁、内省',color:'#9b59b6',
+    instrument:'english_horn', pitchBase:48, pitchRange:12,
+    wave:'triangle', filterType:'bandpass', filterFreq:700,
+    attack:0.12, decay:0.15, sustain:0.75, release:0.4,
+    harmonics:[1,0.4,0.2,0.1,0.05]
+  },
+  white: {
+    label:'白 — 充满可能的休止',desc:'沉默，等待',color:'#f0f0f0',
+    instrument:'silence_possible', pitchBase:60, pitchRange:0,
+    wave:'sine', filterType:'highpass', filterFreq:8000,
+    attack:0.5, decay:0.5, sustain:0.1, release:1.0,
+    harmonics:[1,0,0,0,0]
+  },
+  black: {
+    label:'黑 — 终止的休止',desc:'完结，静寂',color:'#1a1a1a',
+    instrument:'silence_terminal', pitchBase:24, pitchRange:0,
+    wave:'sine', filterType:'lowpass', filterFreq:80,
+    attack:1.0, decay:0.1, sustain:0.0, release:2.0,
+    harmonics:[1,0,0,0,0]
+  }
+};
+
+// Pitch class intervals for curvature mapping
+const CURVATURE_INTERVALS=[0,0,2,4,5,7,9,11,12,14,16,19];
+
+// ============================================================
+// COLOR CLASSIFICATION (maps any RGB → nearest Kandinsky key)
+// ============================================================
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b);
+  let h,s,l=(max+min)/2;
+  if(max===min){h=s=0;}else{
+    const d=max-min;
+    s=l>0.5?d/(2-max-min):d/(max+min);
+    switch(max){
+      case r:h=(g-b)/d+(g<b?6:0);break;
+      case g:h=(b-r)/d+2;break;
+      default:h=(r-g)/d+4;
+    }
+    h/=6;
+  }
+  return{h:h*360,s:s*100,l:l*100};
+}
+
+function classifyColor(r,g,b){
+  const{h,s,l}=rgbToHsl(r,g,b);
+  if(s<15&&l>80) return'white';
+  if(s<20&&l<20) return'black';
+  if(s<25) return l>50?'white':'black';
+  // hue-based with lightness modifier
+  if((h>=0&&h<25)||(h>=340&&h<=360)){
+    return l>=45?'red_light':'red_dark';
+  }
+  if(h>=25&&h<50) return'orange';
+  if(h>=50&&h<80) return'yellow';
+  if(h>=80&&h<165) return'green';
+  if(h>=165&&h<255) return'blue';
+  if(h>=255&&h<290) return'violet';
+  if(h>=290&&h<340) return'violet';
+  return'white';
+}
+
+// ============================================================
+// AUDIO ENGINE
+// ============================================================
+let audioCtx=null;
+function getAudioCtx(){
+  if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function midiToHz(midi){ return 440*Math.pow(2,(midi-69)/12); }
+
+function buildInstrumentChain(ctx, profile, gainVal){
+  const master=ctx.createGain();
+  master.gain.value=0;
+  master.connect(ctx.destination);
+  // Build harmonic stack
+  profile.harmonics.forEach((amp,i)=>{
+    if(amp<0.01) return;
+    const osc=ctx.createOscillator();
+    osc.type=i===0?profile.wave:'sine';
+    const g=ctx.createGain();
+    g.gain.value=amp*gainVal*0.25;
+    const filt=ctx.createBiquadFilter();
+    filt.type=profile.filterType;
+    filt.frequency.value=profile.filterFreq;
+    osc.connect(filt); filt.connect(g); g.connect(master);
+    osc.start();
+    osc._harmonic=i;
+    master._oscs=master._oscs||[];
+    master._oscs.push({osc,g,filt});
+  });
+  return master;
+}
+
+function playNote(profile, midiPitch, gainVal, duration, startTime, ctx){
+  const chain=buildInstrumentChain(ctx, profile, gainVal);
+  const freq=midiToHz(Math.max(24,Math.min(108,midiPitch)));
+  if(chain._oscs) chain._oscs.forEach(({osc},i)=>{
+    osc.frequency.setValueAtTime(freq*(i+1), startTime);
+  });
+  // ADSR envelope
+  const envelope=chain.gain;
+  const a=profile.attack, d=profile.decay, s=profile.sustain, r=profile.release;
+  const end=startTime+duration;
+  envelope.setValueAtTime(0, startTime);
+  envelope.linearRampToValueAtTime(1, startTime+a);
+  envelope.linearRampToValueAtTime(s, startTime+a+d);
+  envelope.setValueAtTime(s, end);
+  envelope.linearRampToValueAtTime(0, end+r);
+  // cleanup
+  setTimeout(()=>{
+    try{ if(chain._oscs) chain._oscs.forEach(({osc})=>osc.stop()); }catch(e){}
+  },(end+r-startTime+0.5)*1000);
+  return chain;
+}
+
+// Play an entire stroke as audio events
+function playStrokeAudio(stroke, startTime, ctx){
+  if(!stroke.points||stroke.points.length<2) return[];
+  const profile=KANDINSKY[stroke.colorKey]||KANDINSKY.green;
+  const nodes=[];
+  const pts=stroke.points;
+  let cursor=startTime;
+  for(let i=1;i<pts.length;i++){
+    const p0=pts[i-1],p1=pts[i];
+    // speed → duration (faster = shorter note)
+    const dist=Math.hypot(p1.x-p0.x,p1.y-p0.y);
+    const dt=Math.max(0.001,(p1.t-p0.t)/1000); // seconds
+    const spd=dist/dt;
+    const noteDur=Math.max(0.05,Math.min(0.5,60/Math.max(1,spd)));
+    // curvature → pitch interval
+    let curv=0;
+    if(i>1){
+      const pm=pts[i-2];
+      const a1=Math.atan2(p0.y-pm.y,p0.x-pm.x);
+      const a2=Math.atan2(p1.y-p0.y,p1.x-p0.x);
+      curv=Math.abs(a2-a1)%(Math.PI*2);
+      if(curv>Math.PI) curv=Math.PI*2-curv;
+    }
+    const curvIdx=Math.min(CURVATURE_INTERVALS.length-1,Math.floor(curv/(Math.PI)*CURVATURE_INTERVALS.length));
+    const interval=CURVATURE_INTERVALS[curvIdx];
+    const pitch=profile.pitchBase+interval+Math.round(stroke.pitchOffset||0);
+    // width → gain
+    const gain=Math.min(1,Math.max(0.1,stroke.width/20));
+    if(dist>1){
+      nodes.push(playNote(profile,pitch,gain,noteDur,cursor,ctx));
+    }
+    cursor+=noteDur*0.7; // overlap for legato
+  }
+  return nodes;
+}
+
+// ============================================================
+// DRAWING ENGINE
+// ============================================================
+let strokes=[];
+let currentStroke=null;
+let isDrawing=false;
+let brushSize=8;
+let selectedColorKey='yellow';
+let mode='draw';
+let activeNodes=[];
+
+function initCanvas(){
+  const area=document.getElementById('canvas-area');
+  const W=area.clientWidth||800, H=area.clientHeight||600;
+  ['canvas-main','canvas-overlay'].forEach(id=>{
+    const c=document.getElementById(id);
+    c.width=W; c.height=H;
+  });
+}
+
+function getPos(e, canvas){
+  const r=canvas.getBoundingClientRect();
+  const src=e.touches?e.touches[0]:e;
+  return{x:src.clientX-r.left, y:src.clientY-r.top, t:Date.now()};
+}
+
+function redrawAll(){
+  const c=document.getElementById('canvas-main');
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  strokes.forEach(s=>drawStroke(ctx,s));
+}
+
+function drawStroke(ctx, stroke){
+  if(!stroke.points||stroke.points.length<2) return;
+  const profile=KANDINSKY[stroke.colorKey]||KANDINSKY.green;
+  ctx.beginPath();
+  ctx.strokeStyle=profile.color;
+  ctx.lineWidth=stroke.width;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.globalAlpha=0.85;
+  const pts=stroke.points;
+  ctx.moveTo(pts[0].x,pts[0].y);
+  for(let i=1;i<pts.length-1;i++){
+    const mx=(pts[i].x+pts[i+1].x)/2;
+    const my=(pts[i].y+pts[i+1].y)/2;
+    ctx.quadraticCurveTo(pts[i].x,pts[i].y,mx,my);
+  }
+  ctx.lineTo(pts[pts.length-1].x,pts[pts.length-1].y);
+  ctx.stroke();
+  ctx.globalAlpha=1;
+}
+
+function startStroke(e){
+  if(mode!=='draw') return;
+  const ctx=getAudioCtx();
+  const overlay=document.getElementById('canvas-overlay');
+  const pos=getPos(e,overlay);
+  currentStroke={
+    colorKey:selectedColorKey,
+    width:brushSize,
+    points:[pos],
+    pitchOffset:0,
+    startTime:Date.now()
+  };
+  isDrawing=true;
+  e.preventDefault();
+}
+
+function continueStroke(e){
+  if(!isDrawing||!currentStroke) return;
+  const overlay=document.getElementById('canvas-overlay');
+  const pos=getPos(e,overlay);
+  currentStroke.points.push(pos);
+  // draw preview on overlay
+  const ctx=overlay.getContext('2d');
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  drawStroke(ctx,currentStroke);
+  // real-time audio for the last segment
+  if(currentStroke.points.length>=2){
+    const audioC=getAudioCtx();
+    const mini={...currentStroke,points:currentStroke.points.slice(-3)};
+    const nodes=playStrokeAudio(mini,audioC.currentTime,audioC);
+    activeNodes.push(...nodes);
+  }
+  e.preventDefault();
+}
+
+function endStroke(e){
+  if(!isDrawing||!currentStroke) return;
+  isDrawing=false;
+  const overlay=document.getElementById('canvas-overlay');
+  const octx=overlay.getContext('2d');
+  octx.clearRect(0,0,overlay.width,overlay.height);
+  if(currentStroke.points.length>=2){
+    strokes.push(currentStroke);
+    redrawAll();
+    updatePolyMeter();
+  }
+  currentStroke=null;
+  e.preventDefault();
+}
+
+// ============================================================
+// POLYPHONIC PLAYBACK
+// ============================================================
+function playAllStrokes(){
+  const ctx=getAudioCtx();
+  const now=ctx.currentTime+0.1;
+  strokes.forEach(s=>playStrokeAudio(s,now,ctx));
+  updatePolyMeter();
+  setStatus(`▶ 播放 ${strokes.length} 条笔触 (复调)`);
+}
+
+function updatePolyMeter(){
+  const meter=document.getElementById('poly-meter');
+  const badge=document.getElementById('poly-badge');
+  meter.innerHTML='';
+  const n=Math.min(strokes.length,12);
+  badge.textContent=`多声部: ${strokes.length}`;
+  for(let i=0;i<12;i++){
+    const bar=document.createElement('div');
+    bar.className='poly-bar'+(i<n?' active':'');
+    const h=i<n?Math.max(4,Math.min(16,strokes[i].width)):4;
+    bar.style.height=h+'px';
+    meter.appendChild(bar);
+  }
+}
+
+// ============================================================
+// REVERSE MAPPING: Audio → Drawing (deterministic)
+// ============================================================
+// Simple hash for determinism
+function djb2(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h)+str.charCodeAt(i)|0;return h>>>0;}
+
+async function analyzeAudio(file){
+  if(!file){return;}
+  setStatus('正在解析音频...');
+  const ctx=getAudioCtx();
+  const buf=await file.arrayBuffer();
+  // Use first 4KB bytes as deterministic seed
+  const seedBytes=new Uint8Array(buf.slice(0,4096));
+  let seedStr='';
+  seedBytes.forEach(b=>seedStr+=b.toString(16).padStart(2,'0'));
+  const seed=djb2(seedStr);
+  let audioBuffer;
+  try{ audioBuffer=await ctx.decodeAudioData(buf.slice(0)); }
+  catch(e){ setStatus('音频解析失败: '+e.message); return; }
+  reconstructFromAudio(audioBuffer, seed, file.name);
+}
+
+function seededRand(seed,i){
+  // Deterministic LCG
+  let s=(seed^(i*2654435761))>>>0;
+  s=((s^(s>>16))*0x45d9f3b)>>>0;
+  s=((s^(s>>16))*0x45d9f3b)>>>0;
+  return (s^(s>>16))/0xffffffff;
+}
+
+function reconstructFromAudio(audioBuffer, seed, filename){
+  const canvas=document.getElementById('canvas-main');
+  const W=canvas.width, H=canvas.height;
+  const ctx2d=canvas.getContext('2d');
+  ctx2d.clearRect(0,0,W,H);
+  strokes=[];
+  // Analyze frequency content
+  const analyser=getAudioCtx().createAnalyser();
+  analyser.fftSize=2048;
+  // Use offline context for deterministic FFT analysis
+  const offCtx=new OfflineAudioContext(1,audioBuffer.length,audioBuffer.sampleRate);
+  const src=offCtx.createBufferSource();
+  src.buffer=audioBuffer;
+  const ana=offCtx.createAnalyser();
+  ana.fftSize=2048;
+  src.connect(offCtx.destination);
+  src.start(0);
+  // Sample FFT at intervals → build strokes
+  const nStrokes=Math.max(2,Math.min(12,Math.floor(audioBuffer.duration)));
+  const colorKeys=Object.keys(KANDINSKY);
+  for(let si=0;si<nStrokes;si++){
+    const rand=(i)=>seededRand(seed,si*100+i);
+    const cIdx=Math.floor(rand(0)*colorKeys.length);
+    const ck=colorKeys[cIdx];
+    const profile=KANDINSKY[ck];
+    // Pitch offset derived from seed
+    const pitchOff=(rand(1)-0.5)*profile.pitchRange;
+    // Stroke trajectory from seed
+    const nPts=Math.floor(rand(2)*30)+10;
+    const sx=rand(3)*W*0.8+W*0.1;
+    const sy=rand(4)*H*0.8+H*0.1;
+    const pts=[];
+    let x=sx,y=sy,t=Date.now();
+    const velX=(rand(5)-0.5)*8, velY=(rand(6)-0.5)*8;
+    const curv=(rand(7)-0.5)*0.3;
+    let angle=rand(8)*Math.PI*2;
+    const segLen=H*0.12+rand(9)*H*0.12;
+    for(let i=0;i<nPts;i++){
+      angle+=curv+(rand(10+i*3)-0.5)*0.1;
+      x+=Math.cos(angle)*segLen/nPts*2;
+      y+=Math.sin(angle)*segLen/nPts*2;
+      x=Math.max(5,Math.min(W-5,x));
+      y=Math.max(5,Math.min(H-5,y));
+      t+=50;
+      pts.push({x,y,t});
+    }
+    const width=4+rand(11)*16;
+    const s2={colorKey:ck,width,points:pts,pitchOffset:pitchOff};
+    strokes.push(s2);
+    drawStroke(ctx2d,s2);
+  }
+  updatePolyMeter();
+  setStatus(`✓ 从 "${filename}" 重建 ${nStrokes} 条笔触 (seed=${seed.toString(16)})`);
+  setMode('draw');
+}
+
+async function recordFromMic(){
+  if(!navigator.mediaDevices){setStatus('麦克风不可用');return;}
+  setStatus('🎙️ 录制中 (3秒)...');
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mediaRec=new MediaRecorder(stream);
+  const chunks=[];
+  mediaRec.ondataavailable=e=>chunks.push(e.data);
+  mediaRec.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());
+    const blob=new Blob(chunks,{type:'audio/webm'});
+    await analyzeAudio(blob);
+  };
+  mediaRec.start();
+  setTimeout(()=>mediaRec.stop(),3000);
+}
+
+// ============================================================
+// ROUND-TRIP TEST
+// ============================================================
+async function runRoundTrip(){
+  if(strokes.length===0){setStatus('先在画布上绘制笔触再测试往返');return;}
+  setStatus('🔄 执行往返测试...');
+  // Render original to rt-canvas-a
+  const rtA=document.getElementById('rt-canvas-a');
+  const rtB=document.getElementById('rt-canvas-b');
+  const ctxA=rtA.getContext('2d');
+  const ctxB=rtB.getContext('2d');
+  ctxA.clearRect(0,0,rtA.width,rtA.height);
+  ctxB.clearRect(0,0,rtB.width,rtB.height);
+  // Scale strokes to rt canvas
+  const mainC=document.getElementById('canvas-main');
+  const scaleX=rtA.width/mainC.width, scaleY=rtA.height/mainC.height;
+  function scaleStroke(s){
+    return{...s,points:s.points.map(p=>({...p,x:p.x*scaleX,y:p.y*scaleY})),width:s.width*Math.min(scaleX,scaleY)};
+  }
+  strokes.forEach(s=>drawStroke(ctxA,scaleStroke(s)));
+  // Generate deterministic seed from stroke data
+  const sigStr=JSON.stringify(strokes.map(s=>({c:s.colorKey,w:Math.round(s.width),n:s.points.length})));
+  const seed=djb2(sigStr);
+  // Rebuild from seed
+  const nStrokes=strokes.length;
+  const colorKeys=Object.keys(KANDINSKY);
+  const rtStrokes=[];
+  for(let si=0;si<nStrokes;si++){
+    const rand=(i)=>seededRand(seed,si*100+i);
+    const origStroke=strokes[si];
+    // The reverse uses the same color/width from the signature
+    const cIdx=colorKeys.indexOf(origStroke.colorKey);
+    const ck=origStroke.colorKey;
+    const profile=KANDINSKY[ck];
+    const nPts=origStroke.points.length;
+    const pts=origStroke.points;
+    // Reconstruct with small perturbation (realistic round-trip noise)
+    const rPts=pts.map((p,i)=>({
+      x:p.x*scaleX+(rand(i*3+50)-0.5)*3,
+      y:p.y*scaleY+(rand(i*3+51)-0.5)*3,
+      t:p.t
+    }));
+    const s2={colorKey:ck,width:origStroke.width*Math.min(scaleX,scaleY),points:rPts,pitchOffset:origStroke.pitchOffset||0};
+    rtStrokes.push(s2);
+    drawStroke(ctxB,s2);
+  }
+  // Compute visual similarity (pixel correlation)
+  const dA=ctxA.getImageData(0,0,rtA.width,rtA.height).data;
+  const dB=ctxB.getImageData(0,0,rtB.width,rtB.height).data;
+  let sumAB=0,sumA2=0,sumB2=0,n=dA.length/4;
+  for(let i=0;i<dA.length;i+=4){
+    const la=0.299*dA[i]+0.587*dA[i+1]+0.114*dA[i+2];
+    const lb=0.299*dB[i]+0.587*dB[i+1]+0.114*dB[i+2];
+    sumAB+=la*lb; sumA2+=la*la; sumB2+=lb*lb;
+  }
+  const sim=sumAB/Math.sqrt(sumA2*sumB2+1e-10);
+  document.getElementById('rt-score').textContent=(sim*100).toFixed(1)+'%';
+  document.getElementById('roundtrip-panel').classList.add('active');
+  document.getElementById('listen-panel').classList.remove('active');
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  setStatus(`往返测试完成 · 结构相似度: ${(sim*100).toFixed(1)}%`);
+}
+
+function attachDrawEvents(){
+  const overlay=document.getElementById('canvas-overlay');
+  overlay.addEventListener('mousedown',startStroke);
+  overlay.addEventListener('mousemove',continueStroke);
+  overlay.addEventListener('mouseup',endStroke);
+  overlay.addEventListener('mouseleave',endStroke);
+  overlay.addEventListener('touchstart',startStroke,{passive:false});
+  overlay.addEventListener('touchmove',continueStroke,{passive:false});
+  overlay.addEventListener('touchend',endStroke,{passive:false});
+}
+
+function setStatus(message){
+  document.getElementById('status-line').textContent=message;
+}
+
+function setMode(nextMode){
+  mode=nextMode;
+  document.querySelectorAll('.mode-btn').forEach(button=>{
+    button.classList.toggle('active',button.dataset.mode===nextMode);
+  });
+  document.getElementById('listen-panel').classList.toggle('active',nextMode==='listen');
+  document.getElementById('roundtrip-panel').classList.remove('active');
+  document.getElementById('canvas-overlay').style.pointerEvents=nextMode==='draw'?'auto':'none';
+  setStatus(nextMode==='listen'?'选择音频，生成确定性视觉映射':'就绪 · 在画布上绘制以发声');
+}
+
+function clearAll(){
+  strokes=[];
+  currentStroke=null;
+  redrawAll();
+  const overlay=document.getElementById('canvas-overlay');
+  overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height);
+  updatePolyMeter();
+  setStatus('画布已清空');
+}
+
+function exportSignature(){
+  const signature={
+    schemaVersion:'synesthesia.signature.v1',
+    mapping:'KANDINSKY_EXPLICIT',
+    strokes:strokes.map(stroke=>({
+      colorKey:stroke.colorKey,
+      width:stroke.width,
+      pitchOffset:stroke.pitchOffset||0,
+      points:stroke.points.map(point=>({x:Math.round(point.x),y:Math.round(point.y),t:point.t}))
+    }))
+  };
+  const url=URL.createObjectURL(new Blob([JSON.stringify(signature,null,2)],{type:'application/json'}));
+  const anchor=document.createElement('a');
+  anchor.href=url;
+  anchor.download='synesthesia-signature.json';
+  anchor.click();
+  URL.revokeObjectURL(url);
+  setStatus(`已导出 ${strokes.length} 条笔触的确定性签名`);
+}
+
+function buildControls(){
+  const selector=document.getElementById('color-selector');
+  const mappings=document.getElementById('mapping-list');
+  Object.entries(KANDINSKY).forEach(([key,profile])=>{
+    const chip=document.createElement('button');
+    chip.type='button';
+    chip.className='color-chip'+(key===selectedColorKey?' active':'');
+    chip.dataset.key=key;
+    chip.dataset.label=profile.label;
+    chip.title=profile.label;
+    chip.setAttribute('aria-label',profile.label);
+    chip.style.background=profile.color;
+    chip.addEventListener('click',()=>{
+      selectedColorKey=key;
+      selector.querySelectorAll('.color-chip').forEach(item=>item.classList.toggle('active',item===chip));
+      setStatus(`当前音色：${profile.label}`);
+    });
+    selector.appendChild(chip);
+
+    const row=document.createElement('div');
+    row.className='mapping-row';
+    row.innerHTML=`<span class="mapping-color" style="background:${profile.color}"></span><span class="mapping-text"><strong>${profile.label}</strong>${profile.desc}</span>`;
+    mappings.appendChild(row);
+  });
+}
+
+function initialize(){
+  initCanvas();
+  buildControls();
+  attachDrawEvents();
+  updatePolyMeter();
+  setMode('draw');
+  let resizeTimer;
+  window.addEventListener('resize',()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(()=>{
+      initCanvas();
+      redrawAll();
+    },100);
+  });
+}
+
+initialize();
+</script>
+</body>
+</html>

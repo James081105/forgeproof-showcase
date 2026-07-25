@@ -28,6 +28,7 @@
     "forgeproof:reset": "node --import tsx services/runtime/src/cli.ts reset",
     "forgeproof:dev": "node --import tsx services/runtime/src/cli.ts dev",
     "forgeproof:demo": "node --import tsx services/runtime/src/cli.ts demo",
+    "generated:dev": "node scripts/serve-generated.mjs",
     "forgeproof:recorded:verify": "node --import tsx services/runtime/src/recorded-production-cli.ts verify",
     "forgeproof:recorded": "node --import tsx services/runtime/src/recorded-production-cli.ts serve"
   },

@@ -1,4 +1,5 @@
 node_modules/
+.generated-dev*.log
 dist/
 coverage/
 tmp/
