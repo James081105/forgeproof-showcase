@@ -12,6 +12,7 @@ export const stages = Object.freeze([
   { name: "secret-scan", command: npm, args: ["run", "scan:secrets"] },
   { name: "source-lock-metadata", command: npm, args: ["run", "source:lock"] },
   { name: "build", command: npm, args: ["run", "build"] },
+  { name: "runtime-commands", command: npm, args: ["run", "ops:smoke"] },
   { name: "e2e-dependencies", command: npm, args: ["run", "e2e:deps"] },
   { name: "e2e", command: npm, args: ["run", "test:e2e"] }
 ]);

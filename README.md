@@ -80,6 +80,10 @@ npm run test:e2e
 npm run ci:clean-clone
 ```
 
+CI 在 Linux 与 Windows 的含空格 clean-clone 路径中分别执行锁定安装、`npm test`、
+typecheck、build、依赖审计、secret scan、运行时命令烟测和融合 E2E。`forgeproof:dev`
+与 `forgeproof:demo` 的烟测会启动 loopback HTTP 服务、请求首页并正常关闭。
+
 浏览器证据位于 [`tests/e2e/evidence/non-competition/`](tests/e2e/evidence/non-competition/)，机器可读验收状态位于 [`evidence/index.json`](evidence/index.json)。两者都固定为 Phase A `OFFLINE_FIXTURE`，不作为真实三轮、长跑或赛道通过证据。
 
 ## 推荐仓库策略

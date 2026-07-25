@@ -20,6 +20,7 @@
     "ci:gate": "node scripts/ci/run-gate.mjs",
     "ci:clean-tree": "node scripts/ci/check-clean-tree.mjs",
     "ci:clean-clone": "node scripts/ci/clean-clone.mjs",
+    "ops:smoke": "node scripts/ci/smoke-runtime-commands.mjs",
     "validate": "npm run typecheck && npm test",
     "verify": "npm run ci:gate",
     "forgeproof:install": "node scripts/forgeproof-install.mjs",

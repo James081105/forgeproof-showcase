@@ -10,9 +10,12 @@ permissions:
 
 jobs:
   clean-clone-gate:
-    name: clean clone gate (${{ matrix.os }})
+    name: explicit clean clone gates (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: forgeproof checkout
     strategy:
       fail-fast: false
       matrix:
@@ -20,21 +23,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          path: forgeproof checkout
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: forgeproof checkout/package-lock.json
       - name: Assert initial checkout is clean
         run: node scripts/ci/check-clean-tree.mjs
-      - name: Run Linux one-click gate
+      - name: Install locked dependencies
+        run: npm run forgeproof:install
+      - name: Install Playwright Chromium on Linux
         if: runner.os == 'Linux'
         shell: bash
-        run: bash scripts/ci/gate.sh
-      - name: Run Windows one-click gate
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Install Playwright Chromium on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/ci/gate.ps1
+        run: npx --no-install playwright install chromium
+      - name: Unit and specification gate (npm test)
+        run: npm test
+      - name: Typecheck gate
+        run: npm run typecheck
+      - name: Build gate
+        run: npm run build
+      - name: Dependency audit gate
+        run: npm run audit:ci
+      - name: Secret scan gate
+        run: npm run scan:secrets
+      - name: Source lock metadata gate
+        run: npm run source:lock
+      - name: Install verify reset dev demo command gate
+        run: npm run ops:smoke
+      - name: E2E dependency gate
+        run: npm run e2e:deps
+      - name: ForgeProof integration E2E gate
+        run: npm run test:e2e
       - name: Assert gate leaves checkout clean
         run: node scripts/ci/check-clean-tree.mjs
 

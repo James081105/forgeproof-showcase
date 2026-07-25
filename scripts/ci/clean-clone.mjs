@@ -37,7 +37,7 @@ async function capture(command, args, cwd) {
 export async function verifyCleanClone(sourceRoot = execRoot) {
   await assertCleanTree(sourceRoot);
   const revision = await capture("git", ["rev-parse", "HEAD"], sourceRoot);
-  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "forgeproof-clean-clone-"));
+  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "forgeproof clean clone "));
   const checkout = path.join(temporaryRoot, "repository");
   let completed = false;
   try {

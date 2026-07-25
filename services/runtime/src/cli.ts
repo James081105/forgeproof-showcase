@@ -16,6 +16,14 @@ if (!["dev", "demo", "reset"].includes(command)) {
     if (command === "demo") await runtime.reset();
     const address = await runtime.start();
     process.stdout.write(`ForgeProof ${runtime.runSource.mode}: ${address.url}\n`);
+    if (process.env.FORGEPROOF_SMOKE_EXIT === "1") {
+      const response = await fetch(address.url);
+      if (!response.ok) throw new Error(`runtime smoke check failed with HTTP ${response.status}`);
+      await response.body?.cancel();
+      await runtime.stop();
+      process.stdout.write(`ForgeProof ${command} smoke check passed\n`);
+      process.exit(0);
+    }
     const shutdown = async (): Promise<void> => {
       await runtime.stop();
       process.exit(0);

@@ -21,9 +21,28 @@ test("gate includes every required stage in fail-fast order", () => {
     "secret-scan",
     "source-lock-metadata",
     "build",
+    "runtime-commands",
     "e2e-dependencies",
     "e2e"
   ]);
+});
+
+test("CI exposes required gates and runs its checkout from a path containing spaces", async () => {
+  const workflow = await readFile(path.join(projectRoot, ".github", "workflows", "spec-ci.yml"), "utf8");
+
+  assert.match(workflow, /path: forgeproof checkout/u);
+  assert.match(workflow, /working-directory: forgeproof checkout/u);
+  for (const command of [
+    "npm test",
+    "npm run typecheck",
+    "npm run build",
+    "npm run audit:ci",
+    "npm run scan:secrets",
+    "npm run ops:smoke",
+    "npm run test:e2e"
+  ]) {
+    assert.match(workflow, new RegExp(command.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "u"));
+  }
 });
 
 test("static build is deterministic and contains no timestamps", async (context) => {
