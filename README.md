@@ -76,7 +76,7 @@ npm test
 documents/
 ├── forgeproof/        # 唯一融合主仓库
 ├── evoforge-q4/       # 状态链上游，仍在开发
-└── build-passport/    # BPP 冻结上游
+└── build-passport-pro/ # BPP 冻结上游 worktree（detached 8e83fa9...）
 ```
 
 ForgeProof 通过 `EVOFORGE_DIR`、`BPP_DIR` 和 Adapter/API 边界连接上游；多 Agent 的 branch/worktree 仍属于 ForgeProof，不创建第三个产品仓库。最终是否把上游以 subtree、submodule 或独立服务打包，等待官方书面规则确认，但不会改变 ForgeProof 的主仓库地位，也不会重写或伪造原始历史。

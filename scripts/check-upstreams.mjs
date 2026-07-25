@@ -149,7 +149,7 @@ async function main() {
 
   if (!options.metadataOnly) {
     const evoDir = path.resolve(options.root, process.env.EVOFORGE_DIR ?? "../evoforge-q4");
-    const bppDir = path.resolve(options.root, process.env.BPP_DIR ?? "../build-passport");
+    const bppDir = path.resolve(options.root, process.env.BPP_DIR ?? "../build-passport-pro");
     const evoRequiredRevision = lock.evoCompletionRevision ?? lock.evoObservedRevision;
     const evoAdditionalRevisions = [...new Set([
       lock.evoDevelopmentRevision,

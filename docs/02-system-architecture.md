@@ -143,7 +143,7 @@ forgeproof/
 └── docs/
 ```
 
-开发期间 EvoForge 与 BPP 保持相邻 checkout，分别通过 `EVOFORGE_DIR=../evoforge-q4` 和 `BPP_DIR=../build-passport` 接入。这样状态链可以独立推进，BPP 继续冻结，ForgeProof 不复制或污染上游历史。
+开发期间 EvoForge 与 BPP 保持相邻 checkout，分别通过 `EVOFORGE_DIR=../evoforge-q4` 和 `BPP_DIR=../build-passport-pro` 接入。`build-passport-pro` 是 detached 到 `8e83fa9dda72b5a509b39457155eac45da4cebcb` 的冻结 worktree；这样状态链可以独立推进，BPP 继续冻结，ForgeProof 不复制或污染上游历史。
 
 最终打包采用 subtree、submodule 或独立服务需等待官方书面规则，但任何选择都不会把主仓库重新切回 EvoForge，也不会 rebase、squash、force-push 或伪造赛期 Commit。
 
