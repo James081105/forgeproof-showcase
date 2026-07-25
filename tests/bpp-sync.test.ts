@@ -37,10 +37,10 @@ import {
 const MANIFEST_HASH = "b".repeat(64);
 const BASE_TIME = Date.parse("2026-07-25T00:00:00.000Z");
 const CLAIM_METRICS = [
-  { label: "Autonomous loop", claimKey: "autonomous-loop", metricKey: "claim_pass_autonomous_loop" },
-  { label: "Asset repair", claimKey: "multimodal-asset-repair", metricKey: "claim_pass_multimodal_asset_repair" },
-  { label: "Code repair", claimKey: "interaction-code-repair", metricKey: "claim_pass_interaction_code_repair" },
-  { label: "Long run", claimKey: "long-run-stability", metricKey: "claim_pass_long_run_stability" },
+  { label: "Autonomous loop", claimKey: "autonomous-loop", metricKey: "autonomous_loop_claim_pass" },
+  { label: "Asset repair", claimKey: "multimodal-asset-repair", metricKey: "multimodal_asset_repair_claim_pass" },
+  { label: "Code repair", claimKey: "interaction-code-repair", metricKey: "interaction_code_repair_claim_pass" },
+  { label: "Long run", claimKey: "long-run-stability", metricKey: "long_run_stability_claim_pass" },
 ] as const;
 
 function fixtureBatch(): ProjectionBatch {
@@ -104,7 +104,7 @@ function fixtureBatch(): ProjectionBatch {
         },
       },
       { targetType: "TEST_RUN", logicalKey: "autonomous-loop-v1/fixture-build", payload: { specId: "$binding:test_spec.autonomous-loop-v1.id", buildId: "$binding:build.id" } },
-      { targetType: "CLAIM", logicalKey: "autonomous-loop", payload: { projectId: "$binding:project.id", contractId: "$binding:contract.id", buildId: "$binding:build.id", criterionId: "$binding:criterion.claim_pass_autonomous_loop.id", text: "Fixture-only autonomous loop claim" } },
+      { targetType: "CLAIM", logicalKey: "autonomous-loop", payload: { projectId: "$binding:project.id", contractId: "$binding:contract.id", buildId: "$binding:build.id", criterionId: "$binding:criterion.autonomous_loop_claim_pass.id", text: "Fixture-only autonomous loop claim" } },
       { targetType: "SNAPSHOT", logicalKey: "fixture-snapshot", payload: { projectId: "$binding:project.id", contractId: "$binding:contract.id", buildId: "$binding:build.id" } },
     ],
   };
@@ -191,7 +191,7 @@ test("projects in BPP dependency order and exact replay creates no duplicates", 
   assert.ok(client.creates.every((request) => request.sourceMode === OFFLINE_FIXTURE));
   const testSpecRequest = client.creates.find((request) => request.targetType === "TEST_SPEC");
   assert.equal(
-    testSpecRequest?.priorAcknowledgements.find((item) => item.targetType === "CONTRACT")?.remote.bindings?.["criterion.claim_pass_autonomous_loop.id"],
+    testSpecRequest?.priorAcknowledgements.find((item) => item.targetType === "CONTRACT")?.remote.bindings?.["criterion.autonomous_loop_claim_pass.id"],
     "crit_remote_1",
   );
   assert.ok(first.entries.every((entry) => entry.state === "ACKNOWLEDGED" && entry.remote?.remoteId));

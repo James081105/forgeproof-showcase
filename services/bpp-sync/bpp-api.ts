@@ -19,10 +19,10 @@ export const BPP_ROUTES = {
 } as const;
 
 export const FORGEPROOF_CLAIM_METRICS = [
-  "claim_pass_autonomous_loop",
-  "claim_pass_multimodal_asset_repair",
-  "claim_pass_interaction_code_repair",
-  "claim_pass_long_run_stability",
+  "autonomous_loop_claim_pass",
+  "multimodal_asset_repair_claim_pass",
+  "interaction_code_repair_claim_pass",
+  "long_run_stability_claim_pass",
 ] as const;
 
 type CompareOperator = "LT" | "LTE" | "EQ" | "GTE" | "GT" | "MANUAL";

@@ -22,12 +22,12 @@ const RETRYABLE_CODES = new Set([
 export class BppClientFailure extends Error {
   readonly disposition: FailureDisposition;
   readonly code: string;
-  readonly statusCode?: number;
+  readonly statusCode: number | undefined;
 
   constructor(
     code: string,
     disposition: FailureDisposition,
-    options: { statusCode?: number; cause?: unknown } = {},
+    options: { statusCode?: number | undefined; cause?: unknown } = {},
   ) {
     super(code, { cause: options.cause });
     this.name = "BppClientFailure";
