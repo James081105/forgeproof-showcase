@@ -56,6 +56,11 @@ function unique<T>(values: readonly T[]): T[] {
   return [...new Set(values)];
 }
 
+function hasUnsafeArtifactPath(value: string): boolean {
+  return value.includes(":") || value.includes("\0") || /^[\\/]/.test(value) || /^[A-Za-z]:/.test(value) ||
+    /(^|[\\/])\.\.([\\/]|$)/.test(value);
+}
+
 export async function validateManifest(
   input: unknown,
   runRoot: string,
@@ -107,6 +112,11 @@ export async function validateManifest(
     }
     artifactById.set(artifact.artifactId, artifact);
     artifactsByHash.set(artifact.sha256, [...(artifactsByHash.get(artifact.sha256) ?? []), artifact]);
+
+    if (hasUnsafeArtifactPath(artifact.relativePath)) {
+      add("ARTIFACT_PATH_UNSAFE", `artifact path is not portable and relative: ${artifact.relativePath}`, `${path}/relativePath`);
+      continue;
+    }
 
     const absolute = resolve(rootReal, artifact.relativePath);
     if (!isContained(rootReal, absolute)) {
@@ -211,17 +221,64 @@ export async function validateManifest(
     add("IMPLEMENTED_STATE_SET_INVALID", "implemented states must contain the exact 12-state controller set", "/stateCoverage/implemented");
   }
 
+  const firstEventTime = asTime(manifest.events[0]!.createdAt);
+  const lastEventTime = asTime(manifest.events.at(-1)!.createdAt);
+  const checkpointEventTimes = new Set(
+    manifest.events.filter((event) => event.state === "CHECKPOINT").map((event) => event.createdAt)
+  );
+  const checkpointById = new Map<string, RunManifest["longRun"]["checkpoints"][number]>();
+  let previousCheckpointTime = Number.NEGATIVE_INFINITY;
   for (const checkpoint of manifest.longRun.checkpoints) {
+    if (checkpointById.has(checkpoint.checkpointId)) {
+      add("DUPLICATE_CHECKPOINT_ID", `duplicate checkpointId ${checkpoint.checkpointId}`);
+    }
+    checkpointById.set(checkpoint.checkpointId, checkpoint);
     if (checkpoint.requirementHash !== manifest.input.requirementHash) {
       add("CHECKPOINT_REQUIREMENT_DRIFT", `checkpoint ${checkpoint.checkpointId} changed the frozen requirement hash`);
     }
+    const checkpointTime = asTime(checkpoint.createdAt);
+    if (!Number.isFinite(checkpointTime) || checkpointTime < previousCheckpointTime ||
+        checkpointTime < firstEventTime || checkpointTime > lastEventTime) {
+      add("CHECKPOINT_TIME_INVALID", `checkpoint ${checkpoint.checkpointId} timestamp is invalid or out of order`);
+    }
+    previousCheckpointTime = checkpointTime;
+    if (!checkpointEventTimes.has(checkpoint.createdAt)) {
+      add("CHECKPOINT_EVENT_MISMATCH", `checkpoint ${checkpoint.checkpointId} is not anchored to a CHECKPOINT event`);
+    }
+  }
+  const recoveryIds = new Set<string>();
+  let previousRecoveryTime = Number.NEGATIVE_INFINITY;
+  for (const recovery of manifest.longRun.recoveryEvents) {
+    if (recoveryIds.has(recovery.eventId)) {
+      add("DUPLICATE_RECOVERY_EVENT_ID", `duplicate recovery eventId ${recovery.eventId}`);
+    }
+    recoveryIds.add(recovery.eventId);
+    const recoveryTime = asTime(recovery.createdAt);
+    if (!Number.isFinite(recoveryTime) || recoveryTime < previousRecoveryTime ||
+        recoveryTime < firstEventTime || recoveryTime > lastEventTime) {
+      add("RECOVERY_TIME_INVALID", `recovery ${recovery.eventId} timestamp is invalid or out of order`);
+    }
+    previousRecoveryTime = recoveryTime;
+    const checkpoint = checkpointById.get(recovery.checkpointId);
+    if (!checkpoint) {
+      add("RECOVERY_CHECKPOINT_MISSING", `recovery ${recovery.eventId} references an unknown checkpoint`);
+    } else if (recoveryTime < asTime(checkpoint.createdAt)) {
+      add("RECOVERY_CAUSAL_ORDER_INVALID", `recovery ${recovery.eventId} occurs before its checkpoint`);
+    }
+  }
+  let previousMetricTime = Number.NEGATIVE_INFINITY;
+  for (const metric of manifest.longRun.metricSeries) {
+    const metricTime = asTime(metric.timestamp);
+    if (!Number.isFinite(metricTime) || metricTime < previousMetricTime ||
+        metricTime < firstEventTime || metricTime > lastEventTime) {
+      add("METRIC_TIME_INVALID", `metric ${metric.metric} timestamp is invalid or out of order`);
+    }
+    previousMetricTime = metricTime;
   }
   const humanEvents = manifest.events.filter((event) => event.actor === "HUMAN" && event.round > 0).length;
   if (humanEvents !== manifest.longRun.humanEventsBetweenRounds) {
     add("HUMAN_EVENT_COUNT_MISMATCH", "humanEventsBetweenRounds must be recomputed from the event chain", "/longRun/humanEventsBetweenRounds");
   }
-  const firstEventTime = asTime(manifest.events[0]!.createdAt);
-  const lastEventTime = asTime(manifest.events.at(-1)!.createdAt);
   const recomputedMinutes = (lastEventTime - firstEventTime) / 60_000;
   if (Math.abs(recomputedMinutes - manifest.longRun.unattendedMinutes) > 1e-9 ||
       manifest.longRun.startedAt !== manifest.events[0]!.createdAt ||
@@ -233,7 +290,8 @@ export async function validateManifest(
     const sourceEvent = eventById.get(artifact.sourceEventId);
     if (!sourceEvent) {
       add("ARTIFACT_SOURCE_EVENT_MISSING", `artifact ${artifact.artifactId} source event is missing`);
-    } else if (sourceEvent.artifactId !== artifact.artifactId || sourceEvent.artifactHash !== artifact.sha256) {
+    } else if (sourceEvent.artifactId !== artifact.artifactId || sourceEvent.artifactHash !== artifact.sha256 ||
+               sourceEvent.createdAt !== artifact.createdAt || sourceEvent.round !== artifact.round) {
       add("ARTIFACT_EVENT_MISMATCH", `artifact ${artifact.artifactId} does not match its source event`);
     }
   }
@@ -244,6 +302,26 @@ export async function validateManifest(
   const findingById = new Map(findings.map((finding) => [finding.findingId, finding]));
   const repairById = new Map(repairs.map((repair) => [repair.repairId, repair]));
   const evidenceIds = new Set([...artifactById.keys(), ...eventById.keys()]);
+
+  const referenceTimes = new Map<string, number>();
+  for (const event of manifest.events) referenceTimes.set(event.eventId, asTime(event.createdAt));
+  for (const artifact of artifacts) referenceTimes.set(artifact.artifactId, asTime(artifact.createdAt));
+  for (const finding of findings) referenceTimes.set(finding.findingId, asTime(finding.createdAt));
+  for (const repair of repairs) referenceTimes.set(repair.repairId, asTime(repair.createdAt));
+  for (const regression of regressions) referenceTimes.set(regression.regressionId, asTime(regression.createdAt));
+  for (const checkpoint of manifest.longRun.checkpoints) referenceTimes.set(checkpoint.checkpointId, asTime(checkpoint.createdAt));
+
+  for (const event of manifest.events) {
+    const eventTime = asTime(event.createdAt);
+    for (const reference of event.references) {
+      const referenceTime = referenceTimes.get(reference);
+      if (referenceTime === undefined) {
+        add("EVENT_REFERENCE_MISSING", `event ${event.eventId} references unknown object ${reference}`);
+      } else if (!Number.isFinite(referenceTime) || referenceTime > eventTime) {
+        add("EVENT_REFERENCE_CAUSAL_ORDER_INVALID", `event ${event.eventId} references future object ${reference}`);
+      }
+    }
+  }
 
   for (const finding of findings) {
     const evidence = finding.evidenceRefs.map((ref) => artifactById.get(ref)).filter((value): value is RunArtifact => value !== undefined);
@@ -269,6 +347,8 @@ export async function validateManifest(
     const rerender = eventById.get(repair.rerenderEventId);
     if (!rerender || rerender.state !== "RENDER") {
       add("REPAIR_RERENDER_MISSING", `repair ${repair.repairId} lacks a RENDER event`);
+    } else if (!repair.newArtifactHashes.includes(rerender.artifactHash)) {
+      add("REPAIR_RERENDER_ARTIFACT_MISMATCH", `repair ${repair.repairId} rerender does not commit a replacement artifact`);
     }
     const latestFindingTime = Math.max(...repair.findingIds.map((id) => asTime(findingById.get(id)?.createdAt ?? "")));
     if (!Number.isFinite(latestFindingTime) || asTime(repair.createdAt) < latestFindingTime) {
@@ -313,12 +393,27 @@ export async function validateManifest(
   if (roundNumbers.some((round, index) => round !== index + 1)) {
     add("ROUND_SEQUENCE_INVALID", "round numbers must be contiguous and start at 1", "/rounds");
   }
+  let previousRoundEnd = Number.NEGATIVE_INFINITY;
   for (const round of manifest.rounds) {
-    if (asTime(round.endedAt) < asTime(round.startedAt)) {
+    const roundStart = asTime(round.startedAt);
+    const roundEnd = asTime(round.endedAt);
+    if (!Number.isFinite(roundStart) || !Number.isFinite(roundEnd) || roundEnd < roundStart ||
+        roundStart < startedAt || roundEnd > endedAt) {
       add("ROUND_TIMING_INVALID", `round ${round.round} has non-monotonic timing`);
     }
+    if (roundStart < previousRoundEnd) {
+      add("ROUND_SEQUENCE_TIMING_INVALID", `round ${round.round} starts before the previous round ended`);
+    }
+    previousRoundEnd = roundEnd;
     if (round.artifacts.some((artifact) => artifact.round !== round.round)) {
       add("ARTIFACT_ROUND_MISMATCH", `round ${round.round} contains an artifact assigned to another round`);
+    }
+    const causalObjects = [...round.artifacts, ...round.findings, ...round.repairs, ...round.regressions];
+    if (causalObjects.some((object) => {
+      const objectTime = asTime(object.createdAt);
+      return !Number.isFinite(objectTime) || objectTime < roundStart || objectTime > roundEnd;
+    })) {
+      add("ROUND_CAUSAL_TIME_INVALID", `round ${round.round} contains an object outside its time boundaries`);
     }
   }
 
