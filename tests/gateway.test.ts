@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
+import { canonicalJson, sha256Bytes } from "../packages/contracts/src/index.ts";
 import {
   createGatewayServer,
   type GatewayDependencies,
@@ -109,12 +110,13 @@ function manifest(mode: SourceMode = "OFFLINE_FIXTURE", runId = "run_fixture_01"
 function proof(
   mode: SourceMode = "OFFLINE_FIXTURE",
   runId = "run_fixture_01",
-  publishable = false
+  publishable = false,
+  sourceManifest: GatewayManifest = manifest(mode, runId)
 ): GatewayProof {
   return {
     runId,
     sourceMode: mode,
-    manifestHash: "a".repeat(64),
+    manifestHash: sha256Bytes(canonicalJson(sourceManifest)),
     valid: true,
     computedAt: "2026-07-25T00:03:00.000Z",
     metrics: {
@@ -164,11 +166,7 @@ function dependencies(overrides: Partial<GatewayDependencies> = {}): GatewayDepe
         return manifest();
       }
     },
-    proofSource: {
-      async getProof() {
-        return proof();
-      }
-    },
+    proofSource: { async getProof() { return proof(); } },
     projection: {
       async sync() {
         return { status: "ACKNOWLEDGED", projectionId: "projection_1" };
@@ -293,7 +291,7 @@ test("GET run, result, and metrics expose server facts without publishing fixtur
   assert.equal(metricsResponse.status, 200);
   assert.deepEqual(await json(metricsResponse), {
     run_id: "run_fixture_01",
-    manifest_hash: "a".repeat(64),
+    manifest_hash: sha256Bytes(canonicalJson(manifest())),
     source_mode: "OFFLINE_FIXTURE",
     proof_valid: 1,
     autonomous_rounds: 3,
@@ -356,7 +354,7 @@ test("public evidence resolves by slug and forces fixture truth boundaries", asy
       async manifest() { return fixtureManifest; }
     },
     proofSource: {
-      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", true); }
+      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", true, fixtureManifest); }
     },
     projection: {
       ...dependencies().projection,
@@ -432,6 +430,59 @@ test("fixture metrics force every public claim pass metric to zero", async () =>
   assert.equal(metrics.long_run_stability_claim_pass, 0);
 });
 
+test("every proof-consuming route rejects a stale proof bound to different canonical Manifest bytes", async () => {
+  const proofManifest = manifest();
+  const staleManifest = structuredClone(proofManifest);
+  staleManifest.longRun = { ...staleManifest.longRun, unattendedMinutes: 64 };
+  let syncCalls = 0;
+  let finalizeCalls = 0;
+  let passportCalls = 0;
+  const base = await start(dependencies({
+    runSource: {
+      ...dependencies().runSource,
+      async manifest() { return staleManifest; }
+    },
+    proofSource: {
+      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", false, proofManifest); }
+    },
+    projection: {
+      async sync() {
+        syncCalls += 1;
+        return { status: "ACKNOWLEDGED", projectionId: "must-not-run" };
+      },
+      async finalize() {
+        finalizeCalls += 1;
+        return { status: "PUBLISHED", passport: { slug: "must-not-run", status: "PUBLISHED" } };
+      },
+      async getPassport() {
+        passportCalls += 1;
+        return { slug: "must-not-run", status: "PUBLISHED" };
+      }
+    }
+  }));
+
+  const requests: Array<[string, RequestInit | undefined]> = [
+    [`${base}/api/forgeproof/runs/run_fixture_01/result`, undefined],
+    [`${base}/api/forgeproof/proof/run_fixture_01/metrics`, undefined],
+    [`${base}/api/forgeproof/runs/run_fixture_01/sync`, {
+      method: "POST",
+      headers: { authorization: "Bearer local-admin" }
+    }],
+    [`${base}/api/forgeproof/runs/run_fixture_01/finalize`, {
+      method: "POST",
+      headers: { authorization: "Bearer local-admin" }
+    }]
+  ];
+  for (const [url, init] of requests) {
+    const response = await fetch(url, init);
+    assert.equal(response.status, 422);
+    assert.equal((await json(response)).error.code, "MANIFEST_INVALID");
+  }
+  assert.equal(syncCalls, 0);
+  assert.equal(finalizeCalls, 0);
+  assert.equal(passportCalls, 0);
+});
+
 test("run ids follow the Manifest three-character pattern and reject tilde", async () => {
   let base = await start(dependencies({
     runSource: {
@@ -484,6 +535,9 @@ test("result whitelists finding, repair, regression, and long-run fields", async
     runSource: {
       ...dependencies().runSource,
       async manifest() { return source; }
+    },
+    proofSource: {
+      async getProof() { return proof("OFFLINE_FIXTURE", "run_fixture_01", false, source); }
     }
   }));
   const response = await fetch(`${base}/api/forgeproof/runs/run_fixture_01/result`);

@@ -1,5 +1,7 @@
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
+import { canonicalJson, sha256Bytes } from "../../../packages/contracts/src/index.ts";
+import { toProofMetricsApi } from "../../proof-api/src/index.ts";
 import { GatewayHttpError, normalizeError, toErrorEnvelope } from "./errors.ts";
 import { serveStaticFile } from "./static-files.ts";
 import type {
@@ -107,7 +109,18 @@ function assertTrustedProof(proof: GatewayProof | null, runId: string): GatewayP
 }
 
 function assertManifestIdentity(manifest: GatewayManifest, proof: GatewayProof, runId: string): void {
-  if (manifest.runId !== runId || manifest.mode !== proof.sourceMode) {
+  let manifestHash: string;
+  try {
+    const canonicalManifestBytes = canonicalJson(manifest);
+    manifestHash = sha256Bytes(canonicalManifestBytes);
+  } catch {
+    throw new GatewayHttpError(422, "MANIFEST_INVALID", "Evidence validation failed", { runId });
+  }
+  if (
+    manifest.runId !== runId ||
+    manifest.mode !== proof.sourceMode ||
+    manifestHash !== proof.manifestHash
+  ) {
     throw new GatewayHttpError(422, "MANIFEST_INVALID", "Evidence validation failed", { runId });
   }
 }
@@ -384,8 +397,14 @@ export function createGatewayHandler(
     }
   }
 
-  async function proofFor(runId: string): Promise<GatewayProof> {
-    return assertTrustedProof(await dependencies.proofSource.getProof(runId), runId);
+  async function evidenceFor(runId: string): Promise<{ manifest: GatewayManifest; proof: GatewayProof }> {
+    const [manifest, rawProof] = await Promise.all([
+      dependencies.runSource.manifest(runId),
+      dependencies.proofSource.getProof(runId)
+    ]);
+    const proof = assertTrustedProof(rawProof, runId);
+    assertManifestIdentity(manifest, proof, runId);
+    return { manifest, proof };
   }
 
   async function handleCreate(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -468,9 +487,7 @@ export function createGatewayHandler(
   }
 
   async function handleResult(response: ServerResponse, runId: string): Promise<void> {
-    const manifest = await dependencies.runSource.manifest(runId);
-    const proof = await proofFor(runId);
-    assertManifestIdentity(manifest, proof, runId);
+    const { manifest, proof } = await evidenceFor(runId);
     let passport: PublicPassport | null = null;
     if (proofCanPublish(proof) && dependencies.projection.getPassport) {
       passport = publicPassport(await dependencies.projection.getPassport(runId));
@@ -488,9 +505,7 @@ export function createGatewayHandler(
     if (reference.slug !== slug || !RUN_ID_PATTERN.test(reference.runId)) {
       throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed");
     }
-    const manifest = await dependencies.runSource.manifest(reference.runId);
-    const proof = await proofFor(reference.runId);
-    assertManifestIdentity(manifest, proof, reference.runId);
+    const { manifest, proof } = await evidenceFor(reference.runId);
     if (manifest.mode !== "OFFLINE_FIXTURE" || proof.sourceMode !== "OFFLINE_FIXTURE") {
       throw new GatewayHttpError(422, "PUBLIC_EVIDENCE_INVALID", "Public evidence validation failed", {
         runId: reference.runId
@@ -505,26 +520,8 @@ export function createGatewayHandler(
   }
 
   async function handleMetrics(response: ServerResponse, runId: string): Promise<void> {
-    const proof = await proofFor(runId);
-    const claimPass = (key: string): 0 | 1 =>
-      proof.sourceMode !== "OFFLINE_FIXTURE" &&
-      proof.claims.find((claim) => claim.claimKey === key)?.status === "PASS" ? 1 : 0;
-    sendJson(response, 200, {
-      run_id: runId,
-      manifest_hash: proof.manifestHash,
-      source_mode: proof.sourceMode,
-      proof_valid: proof.valid ? 1 : 0,
-      autonomous_rounds: proof.metrics.autonomousRounds,
-      human_events_between_rounds: proof.metrics.humanEventsBetweenRounds,
-      asset_regeneration_count: proof.metrics.assetRegenerationCount,
-      code_repair_count: proof.metrics.codeRepairCount,
-      unattended_minutes: proof.metrics.unattendedMinutes,
-      final_gate_passed: proof.sourceMode === "OFFLINE_FIXTURE" ? 0 : proof.metrics.finalGatePassed,
-      autonomous_loop_claim_pass: claimPass("autonomous_loop"),
-      multimodal_asset_repair_claim_pass: claimPass("multimodal_asset_repair"),
-      interaction_code_repair_claim_pass: claimPass("interaction_code_repair"),
-      long_run_stability_claim_pass: claimPass("long_run_stability")
-    });
+    const { proof } = await evidenceFor(runId);
+    sendJson(response, 200, toProofMetricsApi(proof));
   }
 
   async function handleSync(
@@ -534,7 +531,7 @@ export function createGatewayHandler(
   ): Promise<void> {
     await requireEmptyBody(request, maxRequestBytes);
     await authorize(request, "SYNC", runId);
-    const proof = await proofFor(runId);
+    const { proof } = await evidenceFor(runId);
     const outcome = await dependencies.projection.sync(runId, proof);
     if (!PROJECTION_STATUSES.includes(outcome.status)) {
       throw new GatewayHttpError(502, "PROJECTION_INVALID_RESPONSE", "Proof service returned an invalid response", {
@@ -554,9 +551,7 @@ export function createGatewayHandler(
   ): Promise<void> {
     await requireEmptyBody(request, maxRequestBytes);
     await authorize(request, "FINALIZE", runId);
-    const proof = await proofFor(runId);
-    const manifest = await dependencies.runSource.manifest(runId);
-    assertManifestIdentity(manifest, proof, runId);
+    const { manifest, proof } = await evidenceFor(runId);
     if (manifest.status !== "ACCEPT") {
       throw new GatewayHttpError(409, "RUN_NOT_TERMINAL", "Run is not accepted and terminal", { runId });
     }

@@ -12,7 +12,7 @@ import {
   LiveEvoRunSource,
   LiveSourceUnavailableError
 } from "../packages/evo-adapter/src/index.ts";
-import { compileProof, toProofMetricsApi, validateManifest } from "../services/proof-api/src/index.ts";
+import { buildProof, compileProof, toProofMetricsApi, validateManifest } from "../services/proof-api/src/index.ts";
 import { createManifestFixture, rehashEvents } from "./helpers/manifest-fixture.ts";
 
 async function withFixture(run: (root: string) => Promise<void>): Promise<void> {
@@ -44,6 +44,50 @@ test("valid fixture verifies bytes, event chain, causal edges, and computes inco
     assert.equal(apiMetrics.multimodal_asset_repair_claim_pass, 0);
     assert.equal(apiMetrics.interaction_code_repair_claim_pass, 0);
     assert.equal(apiMetrics.long_run_stability_claim_pass, 0);
+  });
+});
+
+test("metrics serialization forces Fixture gates to zero and guards invalid live claims", async () => {
+  await withFixture(async (root) => {
+    const manifest = await createManifestFixture(root);
+    const fixtureProof = await compileProof(manifest, root, "2026-07-25T11:03:10.000Z");
+    const forgedFixture = {
+      ...fixtureProof,
+      metrics: { ...fixtureProof.metrics, finalGatePassed: 1 },
+      claims: fixtureProof.claims.map((claim) => ({ ...claim, status: "PASS" as const }))
+    };
+    const fixtureMetrics = toProofMetricsApi(forgedFixture);
+    assert.equal(fixtureMetrics.final_gate_passed, 0);
+    assert.equal(fixtureMetrics.autonomous_loop_claim_pass, 0);
+    assert.equal(fixtureMetrics.multimodal_asset_repair_claim_pass, 0);
+    assert.equal(fixtureMetrics.interaction_code_repair_claim_pass, 0);
+    assert.equal(fixtureMetrics.long_run_stability_claim_pass, 0);
+
+    const invalidLiveMetrics = toProofMetricsApi({
+      ...forgedFixture,
+      sourceMode: "LIVE",
+      valid: false
+    });
+    assert.equal(invalidLiveMetrics.final_gate_passed, 0);
+    assert.equal(invalidLiveMetrics.autonomous_loop_claim_pass, 0);
+    assert.equal(invalidLiveMetrics.interaction_code_repair_claim_pass, 0);
+  });
+});
+
+test("interaction repair claim cannot pass before the final gate", async () => {
+  await withFixture(async (root) => {
+    const manifest = await createManifestFixture(root);
+    const beforeFinal = structuredClone(manifest);
+    beforeFinal.mode = "LIVE";
+    beforeFinal.status = "ESCALATE";
+    const proof = buildProof(beforeFinal, { valid: true, errors: [] }, "2026-07-25T11:03:10.000Z");
+    assert.equal(proof.metrics.codeRepairCount, 1);
+    assert.ok(proof.metrics.regressionPassCount >= 1);
+    assert.equal(proof.metrics.finalGatePassed, 0);
+    assert.equal(
+      proof.claims.find((claim) => claim.claimKey === "interaction_code_repair")?.status,
+      "FAIL"
+    );
   });
 });
 

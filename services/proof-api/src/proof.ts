@@ -131,7 +131,7 @@ function evidenceFor(manifest: RunManifest, key: ClaimKey): string[] {
 function claimPassed(metrics: ProofMetrics, key: ClaimKey): boolean {
   if (key === "autonomous_loop") return metrics.autonomousRounds >= 3 && metrics.humanEventsBetweenRounds === 0;
   if (key === "multimodal_asset_repair") return metrics.assetRegenerationCount >= 1;
-  if (key === "interaction_code_repair") return metrics.codeRepairCount >= 1 && metrics.regressionPassCount >= 1;
+  if (key === "interaction_code_repair") return metrics.codeRepairCount >= 1 && metrics.finalGatePassed === 1;
   if (key === "long_run_stability") return metrics.unattendedMinutes >= 60 && metrics.humanEventsBetweenRounds === 0;
   return metrics.implementedStateCount === 12 && metrics.successfulPathStateCount === 11;
 }
@@ -196,9 +196,26 @@ export interface ProofMetricsApiResponse {
   long_run_stability_claim_pass: 0 | 1;
 }
 
-export function toProofMetricsApi(proof: ForgeProofProof): ProofMetricsApiResponse {
+export interface ProofMetricsProjectionSource {
+  runId: string;
+  manifestHash: string;
+  sourceMode: SourceMode;
+  valid: boolean;
+  metrics: Pick<ProofMetrics,
+    | "autonomousRounds"
+    | "humanEventsBetweenRounds"
+    | "assetRegenerationCount"
+    | "codeRepairCount"
+    | "unattendedMinutes"
+    | "finalGatePassed"
+  >;
+  claims: Array<{ claimKey: string; status: "PASS" | "FAIL" | "INCOMPLETE" }>;
+}
+
+export function toProofMetricsApi(proof: ProofMetricsProjectionSource): ProofMetricsApiResponse {
+  const publishableSource = proof.sourceMode !== "OFFLINE_FIXTURE";
   const claimPass = (key: ClaimKey): 0 | 1 =>
-    proof.valid && proof.claims.find((claim) => claim.claimKey === key)?.status === "PASS" ? 1 : 0;
+    publishableSource && proof.valid && proof.claims.find((claim) => claim.claimKey === key)?.status === "PASS" ? 1 : 0;
   return {
     run_id: proof.runId,
     manifest_hash: proof.manifestHash,
@@ -209,7 +226,7 @@ export function toProofMetricsApi(proof: ForgeProofProof): ProofMetricsApiRespon
     asset_regeneration_count: proof.metrics.assetRegenerationCount,
     code_repair_count: proof.metrics.codeRepairCount,
     unattended_minutes: proof.metrics.unattendedMinutes,
-    final_gate_passed: proof.metrics.finalGatePassed,
+    final_gate_passed: publishableSource && proof.valid && proof.metrics.finalGatePassed === 1 ? 1 : 0,
     autonomous_loop_claim_pass: claimPass("autonomous_loop"),
     multimodal_asset_repair_claim_pass: claimPass("multimodal_asset_repair"),
     interaction_code_repair_claim_pass: claimPass("interaction_code_repair"),

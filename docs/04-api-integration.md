@@ -110,20 +110,28 @@ SSE 只读事件流。浏览器断线后使用 `Last-Event-ID` 恢复；事件 I
 
 ### `GET /api/forgeproof/proof/:runId/metrics`
 
-供 BPP `http_json_metric_v1` 读取。响应只来自 Validator 的已签名/已哈希 Proof：
+供 BPP `http_json_metric_v1` 读取。响应只来自 Validator 的已哈希 Proof。Gateway 必须先读取当前 Manifest，对其 canonical JSON bytes 重算 SHA-256，并与 `proof.manifestHash` 完全一致；旧 Manifest 的 Proof 或其他 Manifest 的 Proof 一律返回 `422 MANIFEST_INVALID`：
 
 ```json
 {
   "run_id": "run_01",
   "manifest_hash": "64-hex",
+  "source_mode": "LIVE",
+  "proof_valid": 1,
   "autonomous_rounds": 3,
   "human_events_between_rounds": 0,
   "asset_regeneration_count": 1,
   "code_repair_count": 1,
   "unattended_minutes": 63,
-  "final_gate_passed": 1
+  "final_gate_passed": 1,
+  "autonomous_loop_claim_pass": 1,
+  "multimodal_asset_repair_claim_pass": 1,
+  "interaction_code_repair_claim_pass": 1,
+  "long_run_stability_claim_pass": 1
 }
 ```
+
+该响应由 Proof API 的单一序列化器生成，不在 Gateway 重复实现 Claim 规则。`OFFLINE_FIXTURE` 的 `final_gate_passed` 和全部 `*_claim_pass` 永久为 `0`；LIVE/录制真实 Run 也只有在 `proof_valid=1` 且对应 Claim 为 `PASS` 时才输出 `1`。
 
 ### `POST /api/forgeproof/demo/reset`
 
@@ -151,8 +159,8 @@ SSE 只读事件流。浏览器断线后使用 `Last-Event-ID` 恢复；事件 I
 4. 验证事件序号、prev hash、chain head 和长度。
 5. 验证状态转换与终态。
 6. 验证 Finding/Repair/Rerender/Regression 因果链。
-7. 生成 `forgeproof-proof.v1.json`。
-8. 原子更新 projection journal。
+7. 对完整 Manifest 的 canonical JSON bytes 计算 `manifest_hash`，生成 `forgeproof-proof.v1.json`。
+8. Gateway 再次绑定当前 Manifest 与该 hash 后，原子更新 projection journal。
 
 任一步失败时不进行 BPP 写入。
 
@@ -199,14 +207,23 @@ SSE 只读事件流。浏览器断线后使用 `Last-Event-ID` 恢复；事件 I
 
 ### Contract Criteria
 
-四个 criteria 使用明确 metric/operator/target：
+四个 BPP criteria 读取 Proof API 已判定的单一 Claim metric：
 
 ```text
-autonomous_rounds >= 3 AND human_events_between_rounds == 0
-asset_regeneration_count >= 1
-code_repair_count >= 1 AND final_gate_passed == 1
-unattended_minutes >= 60
+autonomous_loop_claim_pass == 1
+multimodal_asset_repair_claim_pass == 1
+interaction_code_repair_claim_pass == 1
+long_run_stability_claim_pass == 1
 ```
+
+权威规则如下：
+
+- Autonomous Loop：`autonomous_rounds >= 3` 且 `human_events_between_rounds == 0`。
+- Multimodal Asset Repair：至少一个素材修复具有新旧不同的 artifact hash，并由指向新 artifact 的 `PASS` regression 闭环。
+- Interaction Code Repair：至少一个代码修复已由 `PASS` regression 闭环，并且整个 Run 的 `final_gate_passed == 1`；final gate 未通过时不得提前 `PASS`。
+- Long Run Stability：`unattended_minutes >= 60` 且 `human_events_between_rounds == 0`，同时至少保存一个 checkpoint 和一个原始 metric-series sample。分钟数由首尾原始事件时间重算，声明值、拼接日志或改写时间戳不构成证据；checkpoint 的 requirement hash 必须保持一致，存在 recovery event 时还必须可追溯到既有 checkpoint。
+
+以上 Claim metric 还同时受 `proof_valid == 1` 和非 Fixture 数据模式约束。BPP 只消费结果，不在另一处复制或放宽判定逻辑。
 
 ### Build
 
