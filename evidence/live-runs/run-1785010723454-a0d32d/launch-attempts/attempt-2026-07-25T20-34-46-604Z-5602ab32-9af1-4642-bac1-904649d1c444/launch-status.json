@@ -1,0 +1,9 @@
+{
+  "schema_version": "evoforge.phase-b-launch-status.v1",
+  "attempt_id": "attempt-2026-07-25T20-34-46-604Z-5602ab32-9af1-4642-bac1-904649d1c444",
+  "status": "RUNNING",
+  "started_at": "2026-07-25T20:34:46.620Z",
+  "process_id": 53588,
+  "output_dir": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d",
+  "resume": true
+}

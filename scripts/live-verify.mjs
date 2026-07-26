@@ -23,6 +23,7 @@ const evoforgeCandidates = [
 const evoforgeDir = evoforgeCandidates.find((candidate) => existsSync(path.join(candidate, "scripts", "run-music-phase-b-durable.mjs")));
 const initialHtml = resolveConfigured(process.env.FORGEPROOF_INITIAL_HTML) ?? path.join(repositoryRoot, "workloads", "music-visualization", "initial.html");
 const providerCanaryDir = resolveConfigured(process.env.FORGEPROOF_PROVIDER_CANARY_DIR) ?? path.join(repositoryRoot, "var", "provider-canary");
+const actualRunDir = resolveConfigured(process.env.FORGEPROOF_LIVE_RUN_DIR) ?? path.join(repositoryRoot, "evidence", "live-runs", "run-1785010723454-a0d32d");
 
 function requireFile(file, label) {
   if (!existsSync(file)) throw new Error(`${label} is missing: ${file}`);
@@ -49,6 +50,8 @@ try {
   requireFile(path.join(repositoryRoot, "workloads", "music-visualization", "requirement-card.zh-CN.txt"), "music requirement card");
 
   run(process.execPath, [npmCli, "test"], path.join(repositoryRoot, "services", "live-facade"), "live facade tests");
+  requireFile(path.join(actualRunDir, "completion-result.json"), "committed actual run completion result");
+  run(process.execPath, [path.join(repositoryRoot, "services", "live-facade", "scripts", "audit-live-run.mjs"), "--run-dir", actualRunDir], repositoryRoot, "independent actual run audit");
   runPnpm(["type-check"], path.join(repositoryRoot, "apps", "evoforge-q4-frontend"), "frontend typecheck");
   runPnpm(["build-only"], path.join(repositoryRoot, "apps", "evoforge-q4-frontend"), "frontend production build");
   run(process.execPath, [npmCli, "run", "typecheck"], evoforgeDir, "EvoForge typecheck");

@@ -1,0 +1,5 @@
+{"sequence":0,"event":"launcher.started","created_at":"2026-07-25T20:18:43.663Z","attempt_id":"attempt-2026-07-25T20-18-43-646Z-a459f32b-fb15-45d1-9f9e-a6e5250062fd","output_dir":"E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d","resume":false,"automatic_egress_observer":true,"stepfun_key_present":true}
+{"sequence":1,"event":"monitor.spawned","created_at":"2026-07-25T20:18:43.774Z","process_id":31724}
+{"sequence":2,"event":"egress-observer.spawned","created_at":"2026-07-25T20:18:43.812Z","process_id":55592}
+{"sequence":3,"event":"cli.spawned","created_at":"2026-07-25T20:18:43.903Z","process_id":50412}
+{"sequence":4,"event":"egress-observer.exit","created_at":"2026-07-25T20:19:41.258Z","exit_code":0,"signal_code":null}

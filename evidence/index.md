@@ -1,22 +1,26 @@
 # 双赛道验收与证据索引
 
-> 基线：`f97e77c94cf0c4beb25d834c6b30aa1b1c032761`
+> 基线：`07e3bc5`（发布分支工作基线）
 >
-> 分支：`codex/acceptance-finalize`
+> 分支：`codex/showcase-release`
 >
 > 机器索引：[`index.json`](index.json)
 
 ## 结论
 
+## 真实运行证据
+
+`run-1785010723454-a0d32d` 已完成并纳入本仓库：3 轮无人值守生成/截图验收/修复/回归，轮间人工事件为 0，Controller `ACCEPT` 且 Gate `15/15 PASS`；长跑 `3,600,006 ms`，独立审计 `6/6 PASS`，facade 投影 `ACCEPTED`。完整原始证据位于 `evidence/live-runs/run-1785010723454-a0d32d/`，审计摘要为 `long-run/audit-live-run.json`。首条 health 记录是观察器早于 checkpoint 创建的真实 bootstrap ENOENT，后续 238 条样本和最终报告均健康；审计明确只放行该首条形状，不删除或重写原始日志。
+
 | 层级 | 当前结论 | 边界 |
 |---|---|---|
 | 仓库实现 | `IMPLEMENTED` | Manifest/Proof 校验、recorded bundle 导入、source 选择、BPP 投影、离线恢复和 105 秒离线 Demo 均有 hash 绑定测试 |
-| 真实比赛 Run | `BLOCKED` | EvoForge `completionRevision = null`；真实三轮、`ACCEPT`/`ESCALATE`、双路修复和长跑证据不存在 |
+| 真实运行 Run | `REAL_EVIDENCE` | `run-1785010723454-a0d32d` 的三轮、`ACCEPT`、独立审计与 60 分钟长跑证据已纳入；赛事资格仍按官方规则核验 |
 | 阶跃星辰 | `FAIL/BLOCKED/UNPROVEN` | fixture、recorded 测试 bundle、离线视频和截图不提升赛道状态 |
 | 智能少年 | `BLOCKED/UNPROVEN` | 创作者核验、dogfooding、同龄反馈和 10 后材料尚未附真实文件 |
 | 赛事规则 | `待官方确认` | 双赛道、赛前代码、仓库接入和提交时点等待书面答复 |
 
-不存在可声明为 `REAL_EVIDENCE` 的比赛材料。观察候选 `f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902` 仍是 `CANDIDATE_8_OF_12`，不是完成 SHA。
+本仓库已纳入一条 `REAL_RUN` 运行证据；素材重画、创作者反馈和官方提交资格仍只在对应真实材料存在时更新。EvoForge 完成 SHA 已锁定为 `6ee39f9863b5268a154c4a88e8646fe636a356a6`，开发基线仍保留 `a47168bf074e48964b9cf95065661c1385c4d5b4`。
 
 ## 已实现但非真实证据
 

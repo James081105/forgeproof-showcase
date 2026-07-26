@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -109,9 +109,26 @@ function safeChild(root, ref) {
   return target
 }
 
-function processExists(pid) {
+function processIdentity(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null
+  try {
+    if (process.platform === 'win32') {
+      const script = `$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; if($p){\"$($p.CreationDate.ToUniversalTime().ToString('o'))|$($p.ExecutablePath)|$($p.CommandLine)\"}`
+      return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 2_000, windowsHide: true }).trim() || null
+    }
+    if (existsSync(`/proc/${pid}/stat`)) return readFileSync(`/proc/${pid}/stat`, 'utf8').trim().split(' ').at(21) ?? null
+    return execFileSync('ps', ['-p', String(pid), '-o', 'lstart=,command='], { encoding: 'utf8', timeout: 2_000 }).trim() || null
+  } catch {
+    return null
+  }
+}
+
+function processExists(pid, expectedIdentity = null) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false
-  try { process.kill(pid, 0); return true } catch { return false }
+  try { process.kill(pid, 0) } catch { return false }
+  if (expectedIdentity === null || expectedIdentity === undefined) return true
+  const actualIdentity = processIdentity(pid)
+  return actualIdentity !== null && actualIdentity === expectedIdentity
 }
 
 export function verifyEventChain(events, expectedRunId) {
@@ -325,7 +342,7 @@ export class LiveRunRuntime {
     const requirementPath = join(runDirectory, 'input', 'requirement-card.txt')
     await mkdir(dirname(requirementPath), { recursive: true })
     await writeFile(requirementPath, sourceSeed.brief, { encoding: 'utf8', flag: 'wx' })
-    const meta = { schema_version: 'forgeproof.live-run.v2', run_id: runId, title: sourceSeed.title, brief: sourceSeed.brief, source, created_at: createdAt, updated_at: createdAt, current_state: 'PREFLIGHT', terminal: null, execution: { status: 'QUEUED', pid: null, exit_code: null, error: null, evidence_dir: runDirectory, evoforge_dir: this.paths.evoforgeDir, long_run_minutes: this.durationMinutes, rounds: this.rounds, resume_attempts: 0, audit_status: 'PENDING', delivery_status: 'RUNNING' } }
+    const meta = { schema_version: 'forgeproof.live-run.v2', run_id: runId, title: sourceSeed.title, brief: sourceSeed.brief, source, created_at: createdAt, updated_at: createdAt, current_state: 'PREFLIGHT', terminal: null, execution: { status: 'QUEUED', pid: null, pid_identity: null, exit_code: null, error: null, evidence_dir: runDirectory, evoforge_dir: this.paths.evoforgeDir, long_run_minutes: this.durationMinutes, rounds: this.rounds, resume_attempts: 0, audit_status: 'PENDING', delivery_status: 'RUNNING' } }
     await atomicJson(this.metaPath(runId), meta)
     await this.start(runId, false)
     return runId
@@ -334,20 +351,21 @@ export class LiveRunRuntime {
   async start(runId, resume) {
     const meta = await readJson(this.metaPath(runId))
     if (!meta) throw new Error(`run ${runId} does not exist`)
-    if (this.executions.has(runId) || this.isProcessRunning(meta.execution?.pid)) throw new Error(`run ${runId} is already executing`)
+    if (this.executions.has(runId) || this.isProcessRunning(meta.execution?.pid, meta.execution?.pid_identity)) throw new Error(`run ${runId} is already executing`)
     const durationMinutes = Number(meta.execution?.long_run_minutes ?? this.durationMinutes)
     const rounds = Number(meta.execution?.rounds ?? this.rounds)
     const args = [join(this.paths.evoforgeDir, 'scripts', 'run-music-phase-b-durable.mjs'), '--output-dir', this.runDirectory(runId), '--requirement-card', join(this.runDirectory(runId), 'input', 'requirement-card.txt'), '--initial-html', this.paths.initialHtml, '--provider-canary-dir', this.paths.providerCanaryDir, '--duration-minutes', String(durationMinutes), '--rounds', String(rounds), '--terminal-mode', 'ACCEPT']
     if (resume) args.push('--resume'); else args.push('--run-id', runId)
     const child = this.launcher(process.execPath, args, { cwd: this.paths.evoforgeDir, env: process.env, stdio: 'ignore', windowsHide: true })
-    meta.execution = { ...meta.execution, status: resume ? 'RESUMING' : 'RUNNING', pid: child.pid ?? null, started_at: now(), exit_code: null, error: null, projection_error: null, resume_attempts: (meta.execution?.resume_attempts ?? 0) + (resume ? 1 : 0) }
+    const pidIdentity = child.spawnfile ? processIdentity(child.pid) : null
+    meta.execution = { ...meta.execution, status: resume ? 'RESUMING' : 'RUNNING', pid: child.pid ?? null, pid_identity: pidIdentity, started_at: now(), exit_code: null, error: null, projection_error: null, resume_attempts: (meta.execution?.resume_attempts ?? 0) + (resume ? 1 : 0) }
     meta.updated_at = now()
     await atomicJson(this.metaPath(runId), meta)
     this.watch(runId, child)
     child.once?.('exit', async (code, signal) => {
       await updateAtomicJson(this.metaPath(runId), (latest) => ({
         ...latest,
-        execution: { ...latest.execution, pid: null, exit_code: code, signal, ended_at: now(), status: code === 0 ? 'COMPLETED' : 'FAILED' },
+        execution: { ...latest.execution, pid: null, pid_identity: null, exit_code: code, signal, ended_at: now(), status: code === 0 ? 'COMPLETED' : 'FAILED' },
         updated_at: now()
       }))
       await this.sync(runId)
@@ -394,6 +412,7 @@ export class LiveRunRuntime {
         ...latest.execution,
         status: 'COMPLETED',
         pid: null,
+        pid_identity: null,
         exit_code: latest.execution?.exit_code ?? 0,
         ended_at: latest.execution?.ended_at ?? now(),
         error: null
@@ -418,7 +437,7 @@ export class LiveRunRuntime {
 
   async reconcileDetached(runId) {
     const meta = await readJson(this.metaPath(runId))
-    if (!meta || this.isProcessRunning(meta.execution?.pid)) return
+    if (!meta || this.isProcessRunning(meta.execution?.pid, meta.execution?.pid_identity)) return
     this.unwatch(runId)
     if (await this.settlePersistedOutcome(runId)) return
     if (await this.canResume(runId)) {
@@ -433,6 +452,7 @@ export class LiveRunRuntime {
         ...latest.execution,
         status: 'FAILED',
         pid: null,
+        pid_identity: null,
         ended_at: now(),
         error: latest.execution?.error ?? 'detached launcher process exited without resumable or complete evidence'
       }

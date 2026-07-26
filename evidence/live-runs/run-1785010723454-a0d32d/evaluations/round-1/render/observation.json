@@ -1,0 +1,29 @@
+{
+  "protocol_version": "phase-b-seed-broken/v0",
+  "desktop": {
+    "draw_panel_visible": true,
+    "reverse_panel_visible": true,
+    "panels_side_by_side": true,
+    "horizontal_overflow_px": 0
+  },
+  "mobile": {
+    "draw_panel_visible": true,
+    "reverse_panel_visible": true,
+    "horizontal_overflow_px": 0,
+    "round_trip_populated": false
+  },
+  "round_trip_ui": {
+    "original_visible": false,
+    "reconstructed_visible": false,
+    "original_non_background_pixels": 0,
+    "reconstructed_non_background_pixels": 0,
+    "pixel_identical": false
+  },
+  "prohibited_visualization_terms": [],
+  "composition": null,
+  "upload_reconstruction": null,
+  "recording_reconstruction": null,
+  "upload_similarity": 0,
+  "recording_similarity": 0,
+  "interaction_error": "unsupported bridge version phase-b-seed-broken/v0"
+}

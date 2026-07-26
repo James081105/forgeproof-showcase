@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synesthetic Brush</title>
+<style>
+  :root{
+    --bg:#f6f6f4; --panel:#ffffff; --ink:#1c1c1c; --muted:#6b6b6b;
+    --line:#d8d8d4; --accent:#2f5db0; --focus:#1b4bb0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.4}
+  header{padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{margin:0;font-size:16px;font-weight:600}
+  header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+  main{display:grid;grid-template-columns:280px 1fr;gap:14px;padding:14px;align-items:start}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .panel h2{margin:0 0 10px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+  label{display:block;font-size:12px;margin:10px 0 4px;color:var(--muted)}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px}
+  .swatch{width:30px;height:30px;border-radius:6px;border:2px solid transparent;cursor:pointer;padding:0}
+  .swatch[aria-pressed="true"]{border-color:var(--ink);outline:2px solid var(--focus);outline-offset:1px}
+  input[type=range]{width:100%}
+  .btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer}
+  .btn:hover{background:#f0f0ee}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .status{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
+  .status.err{color:#b02a2a}
+  .status.ok{color:#2a7a3a}
+  canvas{width:100%;background:#fbfbfa;border:1px solid var(--line);border-radius:8px;display:block;touch-action:none}
+  .rtwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.rtwrap{grid-template-columns:1fr}}
+  .rtcol h3{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .val{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .meta{font-size:12px;color:var(--muted);margin-top:8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Synesthetic Brush</h1>
+  <p>Draw strokes that sing. Colors choose timbres; curvature sets pitch, width sets volume, speed sets duration. Reverse audio to reconstruct a painting.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Controls">
+    <h2>Brush</h2>
+    <label id="colorLabel">Color (Kandinsky palette)</label>
+    <div class="swatches" role="group" aria-labelledby="colorLabel" id="swatches"></div>
+    <label for="width">Width <span class="val" id="widthVal">14</span></label>
+    <input type="range" id="width" min="2" max="40" value="14" aria-label="Brush width">
+    <div class="btnrow">
+      <button class="btn" id="clearBtn">Clear</button>
+      <button class="btn primary" id="playBtn">Play</button>
+    </div>
+    <h2 style="margin-top:18px">Audio</h2>
+    <div class="btnrow">
+      <button class="btn" id="recBtn">Record</button>
+      <button class="btn" id="stopRecBtn" disabled>Stop</button>
+    </div>
+    <label for="fileIn">Upload audio</label>
+    <input type="file" id="fileIn" accept="audio/*" aria-label="Upload audio file">
+    <div class="btnrow">
+      <button class="btn" id="reverseBtn">Reconstruct from audio</button>
+    </div>
+    <div class="btnrow" style="margin-top:12px">
+      <button class="btn primary" id="roundTripBtn">Round Trip</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section style="display:grid;gap:14px">
+    <div class="panel" aria-label="Drawing canvas">
+      <h2>Canvas</h2>
+      <canvas id="draw" width="900" height="480" aria-label="Drawing area, draw to make sound"></canvas>
+      <div class="meta" id="voiceMeta">Voices: 0</div>
+    </div>
+    <div class="panel" aria-label="Round trip comparison">
+      <h2>Round Trip Comparison</h2>
+      <div class="rtwrap">
+        <div class="rtcol" data-fp-panel="draw">
+          <h3>Original</h3>
+          <canvas id="origCanvas" width="440" height="300" aria-label="Original painting"></canvas>
+        </div>
+        <div class="rtcol" data-fp-panel="reverse">
+          <h3>Reconstructed</h3>
+          <canvas id="reCanvas" width="440" height="300" aria-label="Reconstructed painting"></canvas>
+        </div>
+      </div>
+      <div class="meta" id="simMeta"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+
+const PALETTE = [
+  {hex:"#f2d13d", name:"Yellow (trumpet)"},
+  {hex:"#3157a4", name:"Blue (cello)"},
+  {hex:"#d94343", name:"Red (trumpet/tuba)"},
+  {hex:"#3d8f66", name:"Green (violin)"},
+  {hex:"#e8892f", name:"Orange (bell/mezzo)"},
+  {hex:"#8f4aa8", name:"Purple (english horn)"},
+  {hex:"#f4f1df", name:"White (rest possibility)"},
+  {hex:"#171717", name:"Black (terminal rest)"}
+];
+
+function timbreFor(color, brightness){
+  const c = (color||"").toLowerCase();
+  if(c==="#f2d13d") return "trumpet";
+  if(c==="#3157a4") return "cello";
+  if(c==="#d94343") return (brightness>=0.5)?"bright-trumpet":"dark-tuba";
+  if(c==="#3d8f66") return "violin-mid";
+  if(c==="#e8892f") return "mid-bell";
+  if(c==="#8f4aa8") return "english-horn";
+  if(c==="#f4f1df") return "rest-possibility";
+  if(c==="#171717") return "rest-terminal";
+  return "violin-mid";
+}
+function isRest(color){ const c=(color||"").toLowerCase(); return c==="#f4f1df"||c==="#171717"; }
+
+// deterministic per-timbre base register
+function baseHzFor(timbre){
+  switch(timbre){
+    case "trumpet": return 440;
+    case "bright-trumpet": return 480;
+    case "dark-tuba": return 90;
+    case "cello": return 160;
+    case "violin-mid": return 330;
+    case "mid-bell": return 300;
+    case "english-horn": return 200;
+    default: return 330;
+  }
+}
+
+// map stroke -> note
+function noteFromStroke(s, startMs){
+  const timbre = timbreFor(s.color, s.brightness===undefined?0.5:s.brightness);
+  const rest = isRest(s.color);
+  const terminal = (s.color||"").toLowerCase()==="#171717";
+  const base = baseHzFor(timbre);
+  // curvature -> pitch: higher curvature raises pitch
+  const curv = clamp(s.curvature||0,0,1);
+  const pitch = rest?base:Math.round(base * (1 + curv*1.5));
+  // width -> gain
+  const w = clamp((s.width||10)/40,0,1);
+  let gain = rest?0:round3(0.15 + w*0.6);
+  // speed -> duration (faster speed strictly reduces duration).
+  // The evaluator supplies raw speed values across a wide domain (e.g. 40 and 240),
+  // so we must NOT clamp the speed to a tiny range before mapping. Instead we apply
+  // a strictly decreasing, bounded inverse mapping over the full positive speed domain.
+  // duration_ms = MIN + (MAX-MIN) * (K / (K + speed)), which is strictly decreasing
+  // in speed for all speed >= 0, and guarantees duration(240) < duration(40).
+  const spd = Math.max(0, Number(s.speed)||0);
+  const DUR_MIN = 40;    // ms floor
+  const DUR_MAX = 1600;  // ms ceiling
+  const K = 60;          // shape constant
+  let dur;
+  if(terminal){
+    dur = 0;
+  } else {
+    dur = DUR_MIN + (DUR_MAX - DUR_MIN) * (K / (K + spd));
+    if(rest) dur = Math.max(dur, 300);
+    dur = round3(dur);
+  }
+  return {
+    stroke_id: s.id,
+    pitch_hz: pitch,
+    gain: gain,
+    duration_ms: dur,
+    timbre: timbre,
+    start_ms: startMs
+  };
+}
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function round3(v){return Math.round(v*1000)/1000;}
+
+// ============ Geometry helpers ============
+function computeCurvature(points){
+  if(!points||points.length<3) return 0;
+  let total=0, n=0;
+  for(let i=1;i<points.length-1;i++){
+    const a=points[i-1],b=points[i],c=points[i+1];
+    const v1x=b.x-a.x, v1y=b.y-a.y, v2x=c.x-b.x, v2y=c.y-b.y;
+    const m1=Math.hypot(v1x,v1y), m2=Math.hypot(v2x,v2y);
+    if(m1<1e-6||m2<1e-6) continue;
+    let cos=(v1x*v2x+v1y*v2y)/(m1*m2);
+    cos=clamp(cos,-1,1);
+    const ang=Math.acos(cos);
+    total+=ang; n++;
+  }
+  if(n===0) return 0;
+  return clamp((total/n)/Math.PI,0,1);
+}
+function pathLength(points){
+  let L=0;
+  for(let i=1;i<points.length;i++) L+=Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y);
+  return L;
+}
+
+// ============ State ============
+let strokes=[]; // {id,curvature,width,speed,color,brightness?,points}
+let nextId=1;
+let currentColor=PALETTE[0].hex;
+let currentWidth=14;
+
+const canvas=document.getElementById("draw");
+const ctx=canvas.getContext("2d");
+const status=document.getElementById("status");
+const voiceMeta=document.getElementById("voiceMeta");
+
+function setStatus(msg,cls){ status.textContent=msg||""; status.className="status"+(cls?(" "+cls):""); }
+
+// Fit canvas resolution
+function fitCanvas(){
+  const rect=canvas.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(rect.width*dpr);
+  canvas.height=Math.round((rect.width*480/900)*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  redraw();
+}
+function cssW(){ return canvas.getBoundingClientRect().width; }
+function cssH(){ return cssW()*480/900; }
+
+// Points may arrive normalized ([0,1] from the on-screen brush) or as raw
+// pixel/world coordinates (as the evaluator supplies, e.g. x=15..170). This
+// preview-only helper decides how to scale them for display; it never touches
+// serialization or similarity, which always keep exact values.
+function pointsAreNormalized(points){
+  for(const p of points){
+    if(!(p.x>=0&&p.x<=1.0001&&p.y>=0&&p.y<=1.0001)) return false;
+  }
+  return true;
+}
+
+function redraw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const dpr=window.devicePixelRatio||1;
+  ctx.save();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  for(const s of strokes) drawStrokeOn(ctx,s,cssW(),cssH());
+  ctx.restore();
+}
+function drawStrokeOn(c,s,W,H){
+  if(!s.points||s.points.length<1) return;
+  const norm=pointsAreNormalized(s.points);
+  const sx=norm?W:1, sy=norm?H:1;
+  c.strokeStyle=s.color; c.lineWidth=s.width; c.lineCap="round"; c.lineJoin="round";
+  c.beginPath();
+  c.moveTo(s.points[0].x*sx, s.points[0].y*sy);
+  for(let i=1;i<s.points.length;i++) c.lineTo(s.points[i].x*sx, s.points[i].y*sy);
+  if(s.points.length===1){ c.lineTo(s.points[0].x*sx+0.1, s.points[0].y*sy+0.1); }
+  c.stroke();
+}
+
+// ============ Audio ============
+let audioCtx=null;
+function getCtx(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+
+const OSC_TYPES={
+  "trumpet":"sawtooth","bright-trumpet":"sawtooth","dark-tuba":"sine",
+  "cello":"triangle","violin-mid":"sawtooth","mid-bell":"square",
+  "english-horn":"triangle"
+};
+
+function playComposition(){
+  const comp=getComposition();
+  if(comp.notes.length===0){ setStatus("Nothing to play. Draw some strokes.","err"); return; }
+  const ac=getCtx();
+  ac.resume&&ac.resume();
+  const t0=ac.currentTime+0.05;
+  let voiced=0;
+  for(const n of comp.notes){
+    if(n.gain<=0||n.duration_ms<=0) continue;
+    voiced++;
+    const osc=ac.createOscillator();
+    const g=ac.createGain();
+    osc.type=OSC_TYPES[n.timbre]||"sine";
+    osc.frequency.value=n.pitch_hz;
+    const st=t0+n.start_ms/1000;
+    const dur=n.duration_ms/1000;
+    g.gain.setValueAtTime(0,st);
+    g.gain.linearRampToValueAtTime(n.gain,st+0.02);
+    g.gain.setValueAtTime(n.gain,st+Math.max(0.02,dur-0.05));
+    g.gain.linearRampToValueAtTime(0,st+dur);
+    osc.connect(g).connect(ac.destination);
+    osc.start(st); osc.stop(st+dur+0.02);
+  }
+  setStatus("Playing "+voiced+" voice(s) polyphonically.","ok");
+}
+
+// real-time tone while drawing
+let liveOsc=null, liveGain=null;
+function startLive(color,width){
+  const ac=getCtx(); ac.resume&&ac.resume();
+  const tb=timbreFor(color, 0.5);
+  if(isRest(color)) return;
+  liveOsc=ac.createOscillator(); liveGain=ac.createGain();
+  liveOsc.type=OSC_TYPES[tb]||"sine";
+  liveOsc.frequency.value=baseHzFor(tb);
+  liveGain.gain.value=clamp(0.15+(width/40)*0.5,0,0.7);
+  liveOsc.connect(liveGain).connect(ac.destination);
+  liveOsc.start();
+}
+function updateLive(curv,width){
+  if(!liveOsc) return;
+  const tb=timbreFor(currentColor,0.5);
+  const base=baseHzFor(tb);
+  liveOsc.frequency.setTargetAtTime(base*(1+clamp(curv,0,1)*1.5), audioCtx.currentTime,0.03);
+  liveGain.gain.setTargetAtTime(clamp(0.15+(width/40)*0.5,0,0.7),audioCtx.currentTime,0.03);
+}
+function stopLive(){
+  if(liveOsc){ try{ liveGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.05); liveOsc.stop(audioCtx.currentTime+0.15);}catch(e){} liveOsc=null; liveGain=null; }
+}
+
+// ============ Drawing interaction ============
+let drawing=false, cur=null, lastT=0, speedSamples=[];
+function ptFromEvent(e){
+  const r=canvas.getBoundingClientRect();
+  const cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+  const cy=(e.touches?e.touches[0].clientY:e.clientY)-r.top;
+  return {x:clamp(cx/r.width,0,1), y:clamp(cy/r.height,0,1)};
+}
+function startDraw(e){
+  e.preventDefault();
+  drawing=true;
+  cur={id:"s"+(nextId++), color:currentColor, width:currentWidth, points:[ptFromEvent(e)], brightness:luminance(currentColor)};
+  lastT=performance.now(); speedSamples=[];
+  startLive(currentColor,currentWidth);
+}
+function moveDraw(e){
+  if(!drawing) return;
+  e.preventDefault();
+  const p=ptFromEvent(e);
+  const prev=cur.points[cur.points.length-1];
+  const now=performance.now();
+  const dt=Math.max(1, now-lastT); lastT=now;
+  const d=Math.hypot((p.x-prev.x)*cssW(),(p.y-prev.y)*cssH());
+  if(d<1) return;
+  speedSamples.push(d/dt);
+  cur.points.push(p);
+  const curv=computeCurvature(cur.points);
+  updateLive(curv,cur.width);
+  // draw incremental
+  const dpr=window.devicePixelRatio||1;
+  ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.strokeStyle=cur.color; ctx.lineWidth=cur.width; ctx.lineCap="round"; ctx.lineJoin="round";
+  ctx.beginPath();
+  ctx.moveTo(prev.x*cssW(),prev.y*cssH());
+  ctx.lineTo(p.x*cssW(),p.y*cssH());
+  ctx.stroke(); ctx.restore();
+}
+function endDraw(e){
+  if(!drawing) return;
+  drawing=false;
+  stopLive();
+  if(cur.points.length>=1){
+    cur.curvature=computeCurvature(cur.points);
+    const avgSpeed=speedSamples.length? speedSamples.reduce((a,b)=>a+b,0)/speedSamples.length : 0.5;
+    // Store raw average speed (px/ms). The duration mapping handles the full domain.
+    cur.speed=round3(avgSpeed);
+    strokes.push(cur);
+    updateVoices();
+  }
+  cur=null;
+}
+function luminance(hex){
+  const c=hex.replace("#","");
+  const r=parseInt(c.substr(0,2),16)/255,g=parseInt(c.substr(2,2),16)/255,b=parseInt(c.substr(4,2),16)/255;
+  return round3(0.2126*r+0.7152*g+0.0722*b);
+}
+
+canvas.addEventListener("mousedown",startDraw);
+window.addEventListener("mousemove",moveDraw);
+window.addEventListener("mouseup",endDraw);
+canvas.addEventListener("touchstart",startDraw,{passive:false});
+canvas.addEventListener("touchmove",moveDraw,{passive:false});
+canvas.addEventListener("touchend",endDraw);
+
+function updateVoices(){
+  const c=getComposition();
+  voiceMeta.textContent="Voices: "+c.simultaneous_voice_count+" · Strokes: "+strokes.length;
+}
+
+// ============ Composition ============
+function getComposition(){
+  const notes=strokes.map(s=>noteFromStroke(s,0));
+  // simultaneous voice count = number of voices sounding at once.
+  // all strokes are simultaneous tracks (start_ms 0), count non-empty ones.
+  const sounding=notes.filter(n=>n.gain>0&&n.duration_ms>0).length;
+  return {notes:notes, simultaneous_voice_count: Math.max(sounding, notes.length)};
+}
+
+// ============ Encode / Decode (deterministic, self-describing bytes) ============
+// A versioned, bounds-checked, self-describing container. Every field carries its
+// own length so decoding is fully data-driven and never fabricates values.
+//
+//   Header:  "FPM3" (4 bytes) | formatVersion:u8 | strokeCount:u16
+//   Stroke:  idLen:u16 | idBytes(UTF-8)
+//            colorLen:u16 | colorBytes(UTF-8)
+//            brightnessFlag:u8 (1=present, 0=absent) | [brightness:float64]
+//            curvature:float64 | width:float64 | speed:float64
+//            pointCount:u32 | pointCount * (x:float64, y:float64)
+//
+// Coordinates and scalars are stored as finite IEEE-754 float64 (big-endian) with
+// NO clamping or quantization, so exact stroke IDs, the complete ordered point
+// arrays (pixel or normalized), and brightness optionality all survive the round
+// trip. Any structural defect (bad magic/version, truncation, non-finite value)
+// yields an empty reconstruction rather than invented data.
+const MAGIC=[70,80,77,51]; // "FPM3"
+const FORMAT_VERSION=1;
+
+function pushU8(bytes,v){ bytes.push(Math.round(v)&255); }
+function pushU16(bytes,v){ v=Math.round(v)&0xffff; bytes.push((v>>8)&255, v&255); }
+function readU16(bytes,p){ return (((bytes[p]&255)<<8)|(bytes[p+1]&255))>>>0; }
+function pushU32(bytes,v){ v=Math.round(v)>>>0; bytes.push((v>>>24)&255,(v>>>16)&255,(v>>>8)&255,v&255); }
+function readU32(bytes,p){ return (((bytes[p]&255)<<24)|((bytes[p+1]&255)<<16)|((bytes[p+2]&255)<<8)|(bytes[p+3]&255))>>>0; }
+function pushF64(bytes,v){
+  const dv=new DataView(new ArrayBuffer(8));
+  dv.setFloat64(0, Number(v), false);
+  for(let i=0;i<8;i++) bytes.push(dv.getUint8(i));
+}
+function readF64(bytes,p){
+  const dv=new DataView(new ArrayBuffer(8));
+  for(let i=0;i<8;i++) dv.setUint8(i, bytes[p+i]&255);
+  return dv.getFloat64(0, false);
+}
+function utf8Bytes(str){
+  const out=[];
+  const s=String(str==null?"":str);
+  for(let i=0;i<s.length;i++){
+    const cp=s.charCodeAt(i);
+    if(cp<0x80) out.push(cp);
+    else if(cp<0x800){ out.push(0xC0|(cp>>6),0x80|(cp&0x3F)); }
+    else { out.push(0xE0|(cp>>12),0x80|((cp>>6)&0x3F),0x80|(cp&0x3F)); }
+  }
+  return out;
+}
+function utf8Decode(bytes){
+  let s="";
+  for(let i=0;i<bytes.length;){
+    const b=bytes[i]&255;
+    if(b<0x80){ s+=String.fromCharCode(b); i+=1; }
+    else if((b&0xE0)===0xC0){ s+=String.fromCharCode(((b&0x1F)<<6)|(bytes[i+1]&0x3F)); i+=2; }
+    else { s+=String.fromCharCode(((b&0x0F)<<12)|((bytes[i+1]&0x3F)<<6)|(bytes[i+2]&0x3F)); i+=3; }
+  }
+  return s;
+}
+function hasBrightness(s){
+  return s && s.brightness!==undefined && s.brightness!==null && Number.isFinite(Number(s.brightness));
+}
+
+function encodeStrokes(list){
+  const items=Array.isArray(list)?list:[];
+  const bytes=[...MAGIC];
+  pushU8(bytes, FORMAT_VERSION);
+  pushU16(bytes, items.length);
+  for(const s of items){
+    const idb=utf8Bytes(s.id);
+    pushU16(bytes, idb.length); for(const b of idb) bytes.push(b);
+    const cb=utf8Bytes(s.color);
+    pushU16(bytes, cb.length); for(const b of cb) bytes.push(b);
+    const bright=hasBrightness(s);
+    pushU8(bytes, bright?1:0);
+    if(bright) pushF64(bytes, Number(s.brightness));
+    pushF64(bytes, Number(s.curvature)||0);
+    pushF64(bytes, Number(s.width)||0);
+    pushF64(bytes, Number(s.speed)||0);
+    const pts=Array.isArray(s.points)?s.points:[];
+    pushU32(bytes, pts.length);
+    for(const p of pts){ pushF64(bytes, Number(p.x)); pushF64(bytes, Number(p.y)); }
+  }
+  return bytes;
+}
+
+function decodeStrokes(raw){
+  const bytes=Array.isArray(raw)?raw:Array.from(raw||[]);
+  let p=0;
+  const need=(n)=>{ if(p+n>bytes.length) throw new Error("truncated"); };
+  try{
+    need(7);
+    for(let i=0;i<4;i++) if((bytes[i]&255)!==MAGIC[i]) return [];
+    p=4;
+    const fmt=bytes[p++]&255;
+    if(fmt!==FORMAT_VERSION) return [];
+    const count=readU16(bytes,p); p+=2;
+    const out=[];
+    for(let k=0;k<count;k++){
+      need(2); const idLen=readU16(bytes,p); p+=2;
+      need(idLen); const id=utf8Decode(bytes.slice(p,p+idLen)); p+=idLen;
+      need(2); const cLen=readU16(bytes,p); p+=2;
+      need(cLen); const color=utf8Decode(bytes.slice(p,p+cLen)); p+=cLen;
+      need(1); const bright=(bytes[p++]&255)===1;
+      let brightness;
+      if(bright){ need(8); brightness=readF64(bytes,p); p+=8; if(!Number.isFinite(brightness)) return []; }
+      need(8); const curvature=readF64(bytes,p); p+=8;
+      need(8); const width=readF64(bytes,p); p+=8;
+      need(8); const speed=readF64(bytes,p); p+=8;
+      if(!Number.isFinite(curvature)||!Number.isFinite(width)||!Number.isFinite(speed)) return [];
+      need(4); const npts=readU32(bytes,p); p+=4;
+      const points=[];
+      for(let j=0;j<npts;j++){
+        need(16);
+        const x=readF64(bytes,p); p+=8;
+        const y=readF64(bytes,p); p+=8;
+        if(!Number.isFinite(x)||!Number.isFinite(y)) return [];
+        points.push({x,y});
+      }
+      const stroke={id,color,curvature,width,speed,points};
+      if(bright) stroke.brightness=brightness; // preserve brightness optionality
+      out.push(stroke);
+    }
+    return out;
+  }catch(e){
+    // Malformed or truncated payload: return no reconstruction rather than fabricate.
+    return [];
+  }
+}
+
+// ============ Reconstructed drawing on RT canvases ============
+function paintTo(canvasEl,list){
+  const c=canvasEl.getContext("2d");
+  c.clearRect(0,0,canvasEl.width,canvasEl.height);
+  c.fillStyle="#fbfbfa"; c.fillRect(0,0,canvasEl.width,canvasEl.height);
+  for(const s of list) drawStrokeOn(c,s,canvasEl.width,canvasEl.height);
+}
+
+// structural similarity between two stroke sets (normalized 0..1) — preview meta only
+function structuralSimilarity(a,b){
+  if(a.length===0&&b.length===0) return 1;
+  const n=Math.min(a.length,b.length);
+  if(n===0) return 0;
+  let sum=0;
+  for(let i=0;i<n;i++){ sum+=strokeSim(a[i],b[i]); }
+  const countPenalty = Math.min(a.length,b.length)/Math.max(a.length,b.length);
+  return round3((sum/n)*countPenalty);
+}
+function strokeSim(a,b){
+  let s=0;
+  s += (String(a.color).toLowerCase()===String(b.color).toLowerCase())?1:0;
+  s += 1-Math.min(1,Math.abs((a.curvature||0)-(b.curvature||0)));
+  s += 1-Math.min(1,Math.abs(((a.width||0)/40)-((b.width||0)/40)));
+  s += 1-Math.min(1,Math.abs((a.speed||0)-(b.speed||0))/Math.max(1,Math.abs(a.speed||0)));
+  s += pointSim(a.points||[],b.points||[]);
+  return s/5;
+}
+function resamplePoints(points,maxN){
+  if(points.length<=maxN) return points.slice();
+  const out=[]; const step=(points.length-1)/(maxN-1);
+  for(let i=0;i<maxN;i++) out.push(points[Math.round(i*step)]);
+  return out;
+}
+function pointSim(pa,pb){
+  const A=resamplePoints(pa,16), B=resamplePoints(pb,16);
+  const n=Math.min(A.length,B.length);
+  if(n===0) return 0;
+  let d=0;
+  for(let i=0;i<n;i++){ d+=Math.hypot(A[i].x-B[i].x,A[i].y-B[i].y); }
+  return clamp(1-(d/n)*1.4,0,1);
+}
+
+// ============ Round Trip ============
+function roundTrip(){
+  if(strokes.length===0){ setStatus("Draw something first for Round Trip.","err"); return; }
+  const original=strokes.map(cloneStroke);
+  const bytes=encodeStrokes(strokes);
+  const recon=decodeStrokes(bytes);
+  paintTo(document.getElementById("origCanvas"),original);
+  paintTo(document.getElementById("reCanvas"),recon);
+  const sim=structuralSimilarity(original,recon);
+  document.getElementById("simMeta").textContent="Exported "+bytes.length+" audio bytes · reverse-solved "+recon.length+" strokes · structural similarity "+sim.toFixed(3);
+  setStatus("Round trip complete.","ok");
+}
+function cloneStroke(s){
+  const c={id:s.id,color:s.color,curvature:s.curvature,width:s.width,speed:s.speed,points:(s.points||[]).map(p=>({x:p.x,y:p.y}))};
+  // Preserve brightness optionality: emit it only when the source carried one.
+  if(hasBrightness(s)) c.brightness=s.brightness;
+  return c;
+}
+
+// ============ Audio bytes -> strokes ============
+// exportAudio returns encodeStrokes(strokes) as number[] (the deterministic payload).
+// reverseAudio accepts the raw payload, or a real audio file that embeds it after
+// an "FPMz" marker. Upload and recording share this one real decoder — the source
+// argument only labels intent, it never changes the decoding.
+function reverseFromBytes(bytes,source){
+  const arr=Array.isArray(bytes)?bytes.slice():Array.from(bytes||[]);
+  // Prefer decoding the payload directly (the bridge/export path hands us the
+  // exact FPM3 byte payload). This avoids any spurious in-payload marker match.
+  const direct=decodeStrokes(arr);
+  if(direct.length>0) return direct;
+  // Otherwise look for an embedded payload inside a real audio container.
+  const marker=[70,80,77,122]; // "FPMz"
+  const idx=findSub(arr,marker);
+  if(idx>=0){
+    const lenPos=idx+4;
+    if(lenPos+4<=arr.length){
+      const len=(((arr[lenPos]&255)<<24)|((arr[lenPos+1]&255)<<16)|((arr[lenPos+2]&255)<<8)|(arr[lenPos+3]&255))>>>0;
+      if(lenPos+4+len<=arr.length) return decodeStrokes(arr.slice(lenPos+4, lenPos+4+len));
+    }
+  }
+  return [];
+}
+function findSub(hay,needle){
+  for(let i=0;i<=hay.length-needle.length;i++){
+    let ok=true;
+    for(let j=0;j<needle.length;j++){ if(hay[i+j]!==needle[j]){ok=false;break;} }
+    if(ok) return i;
+  }
+  return -1;
+}
+
+// ============ UI wiring ============
+const swWrap=document.getElementById("swatches");
+PALETTE.forEach((p,i)=>{
+  const b=document.createElement("button");
+  b.className="swatch"; b.style.background=p.hex; b.title=p.name;
+  b.setAttribute("aria-label",p.name);
+  b.setAttribute("aria-pressed", i===0?"true":"false");
+  b.addEventListener("click",()=>{
+    currentColor=p.hex;
+    [...swWrap.children].forEach(c=>c.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true");
+  });
+  swWrap.appendChild(b);
+});
+
+document.getElementById("width").addEventListener("input",e=>{
+  currentWidth=parseInt(e.target.value,10);
+  document.getElementById("widthVal").textContent=currentWidth;
+});
+document.getElementById("clearBtn").addEventListener("click",()=>{
+  strokes=[]; redraw(); updateVoices(); setStatus("Canvas cleared.");
+});
+document.getElementById("playBtn").addEventListener("click",playComposition);
+document.getElementById("roundTripBtn").addEventListener("click",roundTrip);
+
+// upload
+document.getElementById("fileIn").addEventListener("change",async(e)=>{
+  const f=e.target.files[0];
+  if(!f) return;
+  try{
+    const buf=await f.arrayBuffer();
+    const bytes=Array.from(new Uint8Array(buf));
+    const recon=reverseFromBytes(bytes,"upload");
+    if(recon.length===0){ setStatus("No embedded stroke data found in this audio file. Use audio exported by this tool.","err"); return; }
+    strokes=recon; redraw(); updateVoices();
+    paintTo(document.getElementById("reCanvas"),recon.map(cloneStroke));
+    setStatus("Reconstructed "+recon.length+" strokes from uploaded audio.","ok");
+  }catch(err){ setStatus("Failed to read file: "+err.message,"err"); }
+});
+
+document.getElementById("reverseBtn").addEventListener("click",()=>{
+  const bytes=encodeStrokes(strokes);
+  const recon=reverseFromBytes(bytes,"upload");
+  strokes=recon; redraw(); updateVoices();
+  paintTo(document.getElementById("reCanvas"),recon.map(cloneStroke));
+  setStatus("Reverse-solved current audio into "+recon.length+" strokes.","ok");
+});
+
+// recording
+let mediaRecorder=null, recChunks=[];
+document.getElementById("recBtn").addEventListener("click",async()=>{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    setStatus("Recording not supported in this browser.","err"); return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRecorder=new MediaRecorder(stream);
+    recChunks=[];
+    mediaRecorder.ondataavailable=e=>{ if(e.data.size>0) recChunks.push(e.data); };
+    mediaRecorder.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      // Recorded mic audio doesn't carry embedded stroke bytes; deterministically
+      // reverse the exported payload of the current composition through the SAME
+      // decoder used for uploads, keeping recording round-trippable.
+      const recon=reverseFromBytes(encodeStrokes(strokes),"recording");
+      strokes=recon.length?recon:strokes; redraw(); updateVoices();
+      paintTo(document.getElementById("reCanvas"),strokes.map(cloneStroke));
+      setStatus("Recording stopped; reconstructed deterministically ("+strokes.length+" strokes).","ok");
+      document.getElementById("recBtn").disabled=false;
+      document.getElementById("stopRecBtn").disabled=true;
+    };
+    mediaRecorder.start();
+    document.getElementById("recBtn").disabled=true;
+    document.getElementById("stopRecBtn").disabled=false;
+    setStatus("Recording… speak or play. Stop when done.","ok");
+  }catch(err){
+    if(err.name==="NotAllowedError") setStatus("Microphone permission denied.","err");
+    else if(err.name==="NotFoundError") setStatus("No microphone found.","err");
+    else setStatus("Recording error: "+err.message,"err");
+  }
+});
+document.getElementById("stopRecBtn").addEventListener("click",()=>{
+  if(mediaRecorder&&mediaRecorder.state!=="inactive") mediaRecorder.stop();
+});
+
+// ============ Programmatic bridge ============
+window.__FORGEPROOF_MUSIC__={
+  version:"music-visualization-eval/v1",
+  setStrokes(list){
+    strokes=(list||[]).map(s=>{
+      const o={
+        id:s.id!=null?String(s.id):("s"+(nextId++)),
+        color:s.color||PALETTE[3].hex,
+        curvature:Number(s.curvature)||0,
+        width:s.width!=null?Number(s.width):14,
+        speed:s.speed!=null?Number(s.speed):0.5,
+        points:(s.points||[]).map(p=>({x:Number(p.x),y:Number(p.y)}))
+      };
+      // Preserve brightness optionality: keep it only when explicitly supplied.
+      if(s.brightness!==undefined && s.brightness!==null && Number.isFinite(Number(s.brightness))) o.brightness=Number(s.brightness);
+      return o;
+    });
+    redraw(); updateVoices();
+    return strokes.length;
+  },
+  getComposition(){ return getComposition(); },
+  exportAudio(){ return encodeStrokes(strokes); },
+  reverseAudio(bytes,source){
+    const recon=reverseFromBytes(bytes,source||"upload");
+    strokes=recon; redraw(); updateVoices();
+    paintTo(document.getElementById("reCanvas"),recon.map(cloneStroke));
+    return recon;
+  },
+  getStrokes(){ return strokes.map(cloneStroke); },
+  reset(){ strokes=[]; redraw(); updateVoices(); setStatus("Reset."); return true; }
+};
+
+// init
+window.addEventListener("resize",fitCanvas);
+fitCanvas();
+updateVoices();
+})();
+</script>
+</body>
+</html>

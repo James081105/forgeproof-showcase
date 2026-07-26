@@ -447,11 +447,24 @@ export async function auditLiveRun(rawRunDir) {
     }
     requireThat(report.metric_count === metrics.length, 'LONG_RUN_REPORT_INVALID', 'long-run report metric count differs from metrics.jsonl')
 
-    requireThat(health.length > 0 && health.every((item) => item.run_id === state.runId && item.healthy === true && item.raw_torn_tail === false && item.metric_torn_tail === false), 'LONG_RUN_HEALTH_INVALID', 'long-run log-health contains an unhealthy sample')
+    // The observer can sample once during process bootstrap before the runner
+    // has created checkpoint.json. Preserve that honest observation, but only
+    // allow the exact first-sample ENOENT shape; every later sample must be
+    // bound to this run and healthy.
+    const bootstrapSample = health[0]
+    const isExpectedBootstrap = health.length > 1
+      && bootstrapSample?.healthy === false
+      && bootstrapSample?.run_id === undefined
+      && bootstrapSample?.error_name === 'Error'
+      && typeof bootstrapSample?.error_message === 'string'
+      && bootstrapSample.error_message.includes('ENOENT')
+      && bootstrapSample.error_message.includes('checkpoint.json')
+    const observedHealth = isExpectedBootstrap ? health.slice(1) : health
+    requireThat(observedHealth.length > 0 && observedHealth.every((item) => item.run_id === state.runId && item.healthy === true && item.raw_torn_tail === false && item.metric_torn_tail === false), 'LONG_RUN_HEALTH_INVALID', 'long-run log-health contains an unhealthy sample')
     const finalHealth = health.at(-1)
     requireThat(finalHealth.report_exists === true && finalHealth.checkpoint_status === 'COMPLETED', 'LONG_RUN_HEALTH_INVALID', 'final log-health sample does not observe completed report')
     requireThat(finalHealth.checkpoint_event_count === rawEvents.length && finalHealth.raw_event_lines === rawEvents.length && finalHealth.metric_lines === metrics.length, 'LONG_RUN_HEALTH_INVALID', 'final log-health counts differ from durable logs')
-    return { duration_ms: report.duration_ms, required_duration_ms: report.required_duration_ms, event_count: rawEvents.length, metric_count: metrics.length, maximum_observed_gap_ms: maximumGap, healthy_samples: health.length, recovery_count: report.recovery_count }
+    return { duration_ms: report.duration_ms, required_duration_ms: report.required_duration_ms, event_count: rawEvents.length, metric_count: metrics.length, maximum_observed_gap_ms: maximumGap, healthy_samples: observedHealth.length, bootstrap_samples: isExpectedBootstrap ? 1 : 0, recovery_count: report.recovery_count }
   })
 
   return {

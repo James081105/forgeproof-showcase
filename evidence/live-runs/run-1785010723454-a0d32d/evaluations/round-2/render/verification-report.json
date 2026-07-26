@@ -1,0 +1,160 @@
+{
+  "schema_version": "music-visualization-verification/v1",
+  "artifact_type": "VerificationReport",
+  "run_id": "run-1785010723454-a0d32d",
+  "evaluator": "PROGRAMMATIC_PLAYWRIGHT",
+  "candidate": {
+    "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\candidate.html",
+    "sha256": "32d90a6a6e0ebf9b8482c0eefce4e39f64b028789e3b292b3a3390c83ef53b32",
+    "size_bytes": 30098,
+    "media_type": "text/html"
+  },
+  "decision": "FAIL",
+  "findings": [
+    {
+      "finding_id": "MUSIC-BRIDGE",
+      "requirement": "executable evaluator bridge is present",
+      "severity": "Blocker",
+      "passed": true,
+      "observed": "music-visualization-eval/v1",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-LAYOUT-DESKTOP",
+      "requirement": "drawing and reverse results are visibly side by side",
+      "severity": "Major",
+      "passed": true,
+      "observed": "{\"draw_panel_visible\":true,\"reverse_panel_visible\":true,\"panels_side_by_side\":true,\"horizontal_overflow_px\":0}",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-LAYOUT-MOBILE",
+      "requirement": "both result panels and a populated round-trip remain visible without overflow on mobile",
+      "severity": "Major",
+      "passed": true,
+      "observed": "{\"draw_panel_visible\":true,\"reverse_panel_visible\":true,\"horizontal_overflow_px\":0,\"round_trip_populated\":true}",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-NO-DECORATIVE-SPECTRUM",
+      "requirement": "product is stroke-to-music rather than spectrum bars or particle decoration",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "none",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-CURVATURE-PITCH",
+      "requirement": "higher curvature produces higher pitch while other inputs stay fixed",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "379->776",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-WIDTH-VOLUME",
+      "requirement": "thicker stroke produces greater gain while other inputs stay fixed",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "0.18->0.36",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-SPEED-DURATION",
+      "requirement": "faster stroke produces shorter note duration while other inputs stay fixed",
+      "severity": "Critical",
+      "passed": false,
+      "observed": "777->777",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-KANDINSKY-8-TIMBRES",
+      "requirement": "the strict eight-color card maps to allowed timbres/rest semantics, including both red brightness branches",
+      "severity": "Critical",
+      "passed": false,
+      "observed": "color/timbre, red brightness, or white/black rest semantics differ",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-POLYPHONY",
+      "requirement": "multiple strokes remain independent simultaneous voices",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "simultaneous_voice_count=17",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-UPLOAD-REVERSE",
+      "requirement": "uploaded audio reverses deterministically to structurally similar, visibly comparable strokes",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "similarity=1; round_trip_ui={\"original_visible\":true,\"reconstructed_visible\":true,\"original_non_background_pixels\":3519,\"reconstructed_non_background_pixels\":3519,\"pixel_identical\":true}",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    },
+    {
+      "finding_id": "MUSIC-RECORDING-REVERSE",
+      "requirement": "recorded audio reverses deterministically to structurally similar, visibly comparable strokes",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "similarity=1; round_trip_ui={\"original_visible\":true,\"reconstructed_visible\":true,\"original_non_background_pixels\":3519,\"reconstructed_non_background_pixels\":3519,\"pixel_identical\":true}",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json"
+      ]
+    }
+  ],
+  "evidence": {
+    "observation": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\observation.json",
+      "sha256": "ae306957a1157d1d5b2fb20ab2263bd93cd5964fdbb125fde8c81df647da9521",
+      "size_bytes": 5217,
+      "media_type": "application/json"
+    },
+    "desktop_png": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+      "sha256": "c8135ef8057010a6e86cf42b55cb9f97f366122853dd8a5d34ca8c5ed3bfa310",
+      "size_bytes": 56502,
+      "media_type": "image/png"
+    },
+    "mobile_png": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png",
+      "sha256": "08bccf938a6e8ea4d9a1224ec7d0cd0dbd3d8039f7bdf7a7fbf3dd788725dfa2",
+      "size_bytes": 48043,
+      "media_type": "image/png"
+    },
+    "playwright_trace": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\playwright-trace.zip",
+      "sha256": "24553410f9cd44a995dcda5da7fc700af9ea8496ffdd41d4d8371da69d09c09e",
+      "size_bytes": 351182,
+      "media_type": "application/zip"
+    },
+    "raw_jsonl_log": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\music-evaluation.jsonl",
+      "sha256": "b1927fdd50f6b066cefff6e12dede05fd9e6ca6a86257a9e487176e5b971b326",
+      "size_bytes": 12647,
+      "media_type": "application/x-ndjson"
+    }
+  },
+  "started_at": "2026-07-25T20:21:52.036Z",
+  "completed_at": "2026-07-25T20:21:56.591Z",
+  "sha256": "180a019012aac49574c91eb826dfd6cca54b7f6628470d89c249783a6ba24d95"
+}

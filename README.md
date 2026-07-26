@@ -31,6 +31,10 @@ PREFLIGHT -> INGEST -> DECOMPOSE -> BUILD -> RENDER -> VERIFY
 
 成功 Run 经过前 10 个过程状态并进入 `ACCEPT`；独立失败 Run 进入 `ESCALATE`。facade 不重写上游事件，不为未提交的 Controller 结果补造终态。Controller 已退出但没有持久化 TerminalRecord 时，前端显示 `FAILED_UNCOMMITTED` 和原始失败原因。
 
+## 已验证的真实 Run
+
+个人仓库已纳入一条可重算的真实运行证据：`run-1785010723454-a0d32d`（音乐可视化现场盲测闭环）。该 Run 使用 `step-explore` 完成 3 轮生成、截图多模态验证、自动修复与回归，轮间 `human_events_between_rounds = 0`，Controller Gate 为 `15/15 PASS`，独立审计为 `6/6 PASS`，长跑为 `3,600,006 ms`（要求 `3,600,000 ms`），最终投影为 `ACCEPTED`。完整原始目录位于 `evidence/live-runs/run-1785010723454-a0d32d/`，索引和审计摘要位于 [`evidence/index.json`](evidence/index.json)。
+
 ## 仓库结构
 
 ```text
@@ -79,7 +83,7 @@ npm run live:backend
 npm run live:frontend
 ```
 
-`npm run live:verify` 会运行 facade 测试、前端类型检查与生产构建、EvoForge 类型检查，并验证服务端密钥及 provider canary。仅检查代码与仓内 workload 时使用：
+`npm run live:verify` 会运行 facade 测试、对提交的真实 Run 执行独立审计、前端类型检查与生产构建、EvoForge 类型检查，并验证服务端密钥及 provider canary。仅检查代码与仓内 workload 时使用：
 
 ```powershell
 npm run live:verify -- --static

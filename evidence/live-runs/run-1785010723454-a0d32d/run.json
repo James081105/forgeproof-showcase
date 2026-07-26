@@ -1,0 +1,467 @@
+{
+  "schema_version": "forgeproof.live-run.v2",
+  "run_id": "run-1785010723454-a0d32d",
+  "title": "音乐可视化现场盲测闭环",
+  "brief": "做一个画笔与声音互为函数、且双向可逆的通感网页工具。绘制笔触时实时发声：曲率决定音高，粗细决定音量，速度决定音符时值；颜色严格采用康定斯基对应：黄为小号，蓝为大提琴与管风琴，红依明度为小号或大号，绿为小提琴中音区，橙为中音钟或女中音，紫为英国管与低音木管，白为充满可能的休止，黑为终止的休止。多条笔触必须多轨复调同时播放。支持上传或录制音频并确定性反向生成画面，同一音频每次结果一致。提供往返测试，将画生成的音频反向生成第二幅画并与原画并排，结构上可辨认地相似。不要做成频谱柱状图或音量粒子动画。",
+  "source": {
+    "run_id": "run-1785010723454-a0d32d",
+    "scope": "LIVE_ACTUAL_RUN",
+    "artifact_type": "SourceVideo",
+    "sha256": "e700b3943f51941a9e11f21dac61027f1892eed498de04623da3acc9580bf940",
+    "created_at": "2026-07-25T20:18:43.454Z",
+    "title": "音乐可视化现场盲测闭环",
+    "duration_ms": 3600000,
+    "container": "generated-html",
+    "source_lock": "e700b3943f51941a9e11f21dac61027f1892eed498de04623da3acc9580bf940",
+    "brief": "做一个画笔与声音互为函数、且双向可逆的通感网页工具。绘制笔触时实时发声：曲率决定音高，粗细决定音量，速度决定音符时值；颜色严格采用康定斯基对应：黄为小号，蓝为大提琴与管风琴，红依明度为小号或大号，绿为小提琴中音区，橙为中音钟或女中音，紫为英国管与低音木管，白为充满可能的休止，黑为终止的休止。多条笔触必须多轨复调同时播放。支持上传或录制音频并确定性反向生成画面，同一音频每次结果一致。提供往返测试，将画生成的音频反向生成第二幅画并与原画并排，结构上可辨认地相似。不要做成频谱柱状图或音量粒子动画。"
+  },
+  "created_at": "2026-07-25T20:18:43.454Z",
+  "updated_at": "2026-07-25T20:26:48.349Z",
+  "current_state": "ACCEPT",
+  "terminal": {
+    "record_id": "TERMINAL-run-1785010723454-a0d32d",
+    "type": "ACCEPT",
+    "gate_version": "gate-v2-run",
+    "checks": {
+      "source_lock": {
+        "name": "source_lock",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "642fbcede07ef0f7fde4a7355235d802f32488ef9711db8a6f85f10ffd94b649"
+        ]
+      },
+      "provider_lock": {
+        "name": "provider_lock",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "b16c3f9ef32acef9f013bd1956bab2769ce92f33dfc3ddbd74a02e8f12f18498"
+        ]
+      },
+      "timeline_plan": {
+        "name": "timeline_plan",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "8da49adae4b32a715ab03311f2a5ff13be9deeaac09e2fbdbcef9f2a60f15c48"
+        ]
+      },
+      "single_html": {
+        "name": "single_html",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "4cc3fc1a4170c32a6174650291aad2a90ec6075e5cfa73b6722eef72fabc0bf6"
+        ]
+      },
+      "playback_controls": {
+        "name": "playback_controls",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "b8dda7000e1354d19c3adba5cc221145f41b3ba4f77a1cd07445eaf2f44692e5"
+        ]
+      },
+      "duration": {
+        "name": "duration",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "b8dda7000e1354d19c3adba5cc221145f41b3ba4f77a1cd07445eaf2f44692e5"
+        ]
+      },
+      "prohibited_resources": {
+        "name": "prohibited_resources",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "4cc3fc1a4170c32a6174650291aad2a90ec6075e5cfa73b6722eef72fabc0bf6"
+        ]
+      },
+      "narration_subtitles": {
+        "name": "narration_subtitles",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "60d1b0e518f850ea37d09100d204bd745e29b339598b56391e1415df94d64c57"
+        ]
+      },
+      "official_priority": {
+        "name": "official_priority",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "9c68ae6245d04e1c2d78a4e9daf98aa998108e1a31d237d173e818e4a204246d"
+        ]
+      },
+      "open_defects": {
+        "name": "open_defects",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "36ee839b9e4d7dae7e16544bb48ec5efeecd2cc33d6b0ff1abdbe498820df698"
+        ]
+      },
+      "meaningful_repairs": {
+        "name": "meaningful_repairs",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "74d33878e3d1f34a8f2487bceaac8dce0f2d43455f5dba034fdd4733b08f0f99"
+        ]
+      },
+      "independent_verify": {
+        "name": "independent_verify",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "60d1b0e518f850ea37d09100d204bd745e29b339598b56391e1415df94d64c57"
+        ]
+      },
+      "final_mismatch_report": {
+        "name": "final_mismatch_report",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "36ee839b9e4d7dae7e16544bb48ec5efeecd2cc33d6b0ff1abdbe498820df698"
+        ]
+      },
+      "evidence_completeness": {
+        "name": "evidence_completeness",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "9c19a7b712b99c3919b91f8c34ec66ce0a7de04407ab574d2fb49efa3261e57a"
+        ]
+      },
+      "budget": {
+        "name": "budget",
+        "pass": true,
+        "measured": "recomputed from byte-backed executor evidence",
+        "threshold": "PASS",
+        "command": "runCompletionGate",
+        "exit_code": 0,
+        "output_ref": "artifacts/evidence-manifest.json",
+        "input_hashes": [
+          "808baf7fd9f1ea068ecb56db8bce91af096fb426ed5c0f320359b9f02ba068d6"
+        ]
+      }
+    },
+    "final_html_ref": "artifacts/round-3-candidate.html",
+    "final_render_ref": "artifacts/round-3-render.json",
+    "final_verify_ref": "artifacts/round-3-verification.json",
+    "final_mismatch_report_ref": "artifacts/round-3-mismatch.json",
+    "repair_attempt_refs": [
+      "artifacts/round-1-repair-attempt.json",
+      "artifacts/round-2-repair-attempt.json",
+      "artifacts/round-3-repair-attempt.json"
+    ],
+    "meaningful_repair_count": 3,
+    "role_isolation_ref": "artifacts/role-isolation.json",
+    "provider_audit_ref": "artifacts/provider-audit-final.json",
+    "provider_audit_hash": "b16c3f9ef32acef9f013bd1956bab2769ce92f33dfc3ddbd74a02e8f12f18498",
+    "event_log_ref": "events.jsonl",
+    "event_log_head_hash": "0c265b5320505d7a19308b6c4293dbd0beb6db06a92179df871e1ed1fd6926ed",
+    "budget_snapshot_ref": "artifacts/budget-snapshot-final.json",
+    "created_at": "2026-07-25T20:26:48.334Z",
+    "run_id": "run-1785010723454-a0d32d",
+    "scope": "EVOFORGE_COMPLETION_ACTUAL",
+    "artifact_type": "TerminalRecord",
+    "ref": "artifacts/000077-checkpoint-3-0-TerminalRecord.json",
+    "sha256": "498ca59c5df2b83f3d357da04e60441b828f128e64705c23d89af1c9bf1a8169",
+    "media_type": "application/json",
+    "byte_length": 5586,
+    "stop_reason": "ALL_GATES_PASS",
+    "best_html_ref": "artifacts/round-3-candidate.html",
+    "checkpoint_ref": null,
+    "open_defects": [],
+    "resume_hint": "Run accepted; evidence remains available for replay.",
+    "content": {
+      "record_id": "TERMINAL-run-1785010723454-a0d32d",
+      "type": "ACCEPT",
+      "gate_version": "gate-v2-run",
+      "checks": {
+        "source_lock": {
+          "name": "source_lock",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "642fbcede07ef0f7fde4a7355235d802f32488ef9711db8a6f85f10ffd94b649"
+          ]
+        },
+        "provider_lock": {
+          "name": "provider_lock",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "b16c3f9ef32acef9f013bd1956bab2769ce92f33dfc3ddbd74a02e8f12f18498"
+          ]
+        },
+        "timeline_plan": {
+          "name": "timeline_plan",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "8da49adae4b32a715ab03311f2a5ff13be9deeaac09e2fbdbcef9f2a60f15c48"
+          ]
+        },
+        "single_html": {
+          "name": "single_html",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "4cc3fc1a4170c32a6174650291aad2a90ec6075e5cfa73b6722eef72fabc0bf6"
+          ]
+        },
+        "playback_controls": {
+          "name": "playback_controls",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "b8dda7000e1354d19c3adba5cc221145f41b3ba4f77a1cd07445eaf2f44692e5"
+          ]
+        },
+        "duration": {
+          "name": "duration",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "b8dda7000e1354d19c3adba5cc221145f41b3ba4f77a1cd07445eaf2f44692e5"
+          ]
+        },
+        "prohibited_resources": {
+          "name": "prohibited_resources",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "4cc3fc1a4170c32a6174650291aad2a90ec6075e5cfa73b6722eef72fabc0bf6"
+          ]
+        },
+        "narration_subtitles": {
+          "name": "narration_subtitles",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "60d1b0e518f850ea37d09100d204bd745e29b339598b56391e1415df94d64c57"
+          ]
+        },
+        "official_priority": {
+          "name": "official_priority",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "9c68ae6245d04e1c2d78a4e9daf98aa998108e1a31d237d173e818e4a204246d"
+          ]
+        },
+        "open_defects": {
+          "name": "open_defects",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "36ee839b9e4d7dae7e16544bb48ec5efeecd2cc33d6b0ff1abdbe498820df698"
+          ]
+        },
+        "meaningful_repairs": {
+          "name": "meaningful_repairs",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "74d33878e3d1f34a8f2487bceaac8dce0f2d43455f5dba034fdd4733b08f0f99"
+          ]
+        },
+        "independent_verify": {
+          "name": "independent_verify",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "60d1b0e518f850ea37d09100d204bd745e29b339598b56391e1415df94d64c57"
+          ]
+        },
+        "final_mismatch_report": {
+          "name": "final_mismatch_report",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "36ee839b9e4d7dae7e16544bb48ec5efeecd2cc33d6b0ff1abdbe498820df698"
+          ]
+        },
+        "evidence_completeness": {
+          "name": "evidence_completeness",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "9c19a7b712b99c3919b91f8c34ec66ce0a7de04407ab574d2fb49efa3261e57a"
+          ]
+        },
+        "budget": {
+          "name": "budget",
+          "pass": true,
+          "measured": "recomputed from byte-backed executor evidence",
+          "threshold": "PASS",
+          "command": "runCompletionGate",
+          "exit_code": 0,
+          "output_ref": "artifacts/evidence-manifest.json",
+          "input_hashes": [
+            "808baf7fd9f1ea068ecb56db8bce91af096fb426ed5c0f320359b9f02ba068d6"
+          ]
+        }
+      },
+      "final_html_ref": "artifacts/round-3-candidate.html",
+      "final_render_ref": "artifacts/round-3-render.json",
+      "final_verify_ref": "artifacts/round-3-verification.json",
+      "final_mismatch_report_ref": "artifacts/round-3-mismatch.json",
+      "repair_attempt_refs": [
+        "artifacts/round-1-repair-attempt.json",
+        "artifacts/round-2-repair-attempt.json",
+        "artifacts/round-3-repair-attempt.json"
+      ],
+      "meaningful_repair_count": 3,
+      "role_isolation_ref": "artifacts/role-isolation.json",
+      "provider_audit_ref": "artifacts/provider-audit-final.json",
+      "provider_audit_hash": "b16c3f9ef32acef9f013bd1956bab2769ce92f33dfc3ddbd74a02e8f12f18498",
+      "event_log_ref": "events.jsonl",
+      "event_log_head_hash": "0c265b5320505d7a19308b6c4293dbd0beb6db06a92179df871e1ed1fd6926ed",
+      "budget_snapshot_ref": "artifacts/budget-snapshot-final.json",
+      "created_at": "2026-07-25T20:26:48.326Z"
+    }
+  },
+  "execution": {
+    "status": "COMPLETED",
+    "pid": null,
+    "exit_code": 0,
+    "error": null,
+    "evidence_dir": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d",
+    "evoforge_dir": "E:\\documents\\evoforge-worktrees\\phase-b-integration",
+    "long_run_minutes": 60,
+    "rounds": 3,
+    "resume_attempts": 2,
+    "started_at": "2026-07-25T20:42:48.062Z",
+    "projection_error": null,
+    "completion_status": "ACCEPT",
+    "completion_error": null,
+    "completion_event_count": 79,
+    "long_run_status": "PASS",
+    "long_run_progress": 1,
+    "long_run_elapsed_ms": 3600006,
+    "long_run_required_ms": 3600000,
+    "long_run_event_count": 702,
+    "audit_status": "PASS",
+    "audit_error": null,
+    "delivery_status": "ACCEPTED",
+    "signal": null,
+    "ended_at": "2026-07-25T21:19:07.366Z"
+  }
+}

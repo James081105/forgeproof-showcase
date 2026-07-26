@@ -1,0 +1,18 @@
+{
+  "call_id": "d9524717-95ca-46a2-9b76-a16a020fec48",
+  "role": "VERIFY",
+  "session_id": "verify-76db49a9-a3e7-4236-8baf-f2c7edc6f109",
+  "endpoint": "https://api.stepfun.com/v1/messages",
+  "request_model": "step-explore",
+  "request_hash": "da50efcfc1646c2381053ece2aa6bea290933c15edba05917e303d56b2ea92f2",
+  "http_status": 200,
+  "response_model": "step-explore",
+  "forbidden_fields": [],
+  "fallback_used": false,
+  "policy_pass": true,
+  "retry_index": 0,
+  "input_tokens": 3389,
+  "output_tokens": 546,
+  "started_at": "2026-07-25T20:18:57.518Z",
+  "ended_at": "2026-07-25T20:19:10.765Z"
+}

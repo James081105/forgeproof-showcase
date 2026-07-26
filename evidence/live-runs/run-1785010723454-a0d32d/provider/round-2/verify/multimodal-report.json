@@ -1,0 +1,90 @@
+{
+  "schema_version": "music-multimodal-verification/v1",
+  "artifact_type": "VerificationReport",
+  "run_id": "run-1785010723454-a0d32d",
+  "round": 2,
+  "evaluator": "STEP_EXPLORE_MULTIMODAL",
+  "verifier": {
+    "session_id": "verify-76db49a9-a3e7-4236-8baf-f2c7edc6f109",
+    "process_id": 39140
+  },
+  "screenshots": {
+    "desktop": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+      "sha256": "c8135ef8057010a6e86cf42b55cb9f97f366122853dd8a5d34ca8c5ed3bfa310"
+    },
+    "mobile": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png",
+      "sha256": "08bccf938a6e8ea4d9a1224ec7d0cd0dbd3d8039f7bdf7a7fbf3dd788725dfa2"
+    }
+  },
+  "decision": "PASS",
+  "findings": [
+    {
+      "finding_id": "MM-DESKTOP-VISIBLE",
+      "requirement": "Desktop shows visible non-blank product UI",
+      "severity": "Blocker",
+      "passed": true,
+      "observed": "Desktop displays Synesthetic Brush with BRUSH panel, color palette, width slider, controls, CANVAS with visible strokes, and round trip comparison.",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png"
+      ]
+    },
+    {
+      "finding_id": "MM-MOBILE-VISIBLE",
+      "requirement": "Mobile shows visible non-blank product UI",
+      "severity": "Blocker",
+      "passed": true,
+      "observed": "Mobile renders stacked layout with brush controls, canvas showing strokes, and round trip comparison fully visible.",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png"
+      ]
+    },
+    {
+      "finding_id": "MM-NO-OVERLAP",
+      "requirement": "No incoherent overlap or overflow",
+      "severity": "Critical",
+      "passed": true,
+      "observed": "Both layouts have clean spacing; panels stack without overlapping or clipping content in either view.",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png"
+      ]
+    },
+    {
+      "finding_id": "MM-ROUNDTRIP-VISIBLE",
+      "requirement": "Visible original and reconstructed round-trip content",
+      "severity": "Major",
+      "passed": true,
+      "observed": "Round Trip Comparison shows both Original and Reconstructed panels with zigzag strokes; footer notes structural similarity 1.000.",
+      "evidence_refs": [
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\desktop.png",
+        "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-2\\render\\mobile.png"
+      ]
+    }
+  ],
+  "provider_call": {
+    "call_id": "2be34155-30be-41b3-9869-6b74a47b0b2a",
+    "role": "VERIFY",
+    "session_id": "verify-76db49a9-a3e7-4236-8baf-f2c7edc6f109",
+    "endpoint": "https://api.stepfun.com/v1/messages",
+    "request_model": "step-explore",
+    "request_hash": "c6d81370cc85b69c81cd46f9e34e68818dcf6f3d3efa503c79b051206107e78e",
+    "http_status": 200,
+    "response_model": "step-explore",
+    "forbidden_fields": [],
+    "fallback_used": false,
+    "policy_pass": true,
+    "retry_index": 0,
+    "input_tokens": 3403,
+    "output_tokens": 520,
+    "started_at": "2026-07-25T20:21:56.693Z",
+    "ended_at": "2026-07-25T20:22:05.042Z"
+  },
+  "request_body_sha256": "c6d81370cc85b69c81cd46f9e34e68818dcf6f3d3efa503c79b051206107e78e",
+  "raw_response_sha256": "9ff8c673009ab6fdeee7579a1be5b08a8b9e9531d1579800bd8b30962bcd6334",
+  "completed_at": "2026-07-25T20:22:05.042Z",
+  "sha256": "e8075f48c03b3ca992ead2311e9e890c4887798c366118811bb980e527be1d36"
+}

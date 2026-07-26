@@ -1,0 +1,51 @@
+{
+  "schema_version": "evoforge.phase-b-launch-report.v1",
+  "attempt_id": "attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0",
+  "status": "COMPLETED",
+  "started_at": "2026-07-25T20:42:48.175Z",
+  "ended_at": "2026-07-25T21:18:55.960Z",
+  "output_dir": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d",
+  "resume": true,
+  "signal": null,
+  "cli": {
+    "exit_code": 0,
+    "signal_code": null
+  },
+  "logs": {
+    "process_events": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\process-events.jsonl",
+      "bytes": 1049,
+      "sha256": "dadc778edb64cd754ae5f6714823554412057a9f247e6e6e823b7bf4bced4ace"
+    },
+    "cli_stdout": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\cli.stdout.log",
+      "bytes": 379,
+      "sha256": "7f6e576e7613d648f80a1c689a1ea8dfa315bfd5be8730518bc1884639978141"
+    },
+    "cli_stderr": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\cli.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "monitor_stdout": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\monitor.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "monitor_stderr": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\monitor.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "egress_observer_stdout": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\egress-observer.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "egress_observer_stderr": {
+      "path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\egress-observer.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

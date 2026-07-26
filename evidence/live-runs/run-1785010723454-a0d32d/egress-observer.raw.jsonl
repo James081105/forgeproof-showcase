@@ -1,0 +1,4 @@
+{"event":"DNS_RESOLVED","observed_at":"2026-07-25T20:18:48.8714896+00:00","domain":"api.stepfun.com","addresses":["14.103.2.83"]}
+{"event":"BUILDER_PID_DISCOVERED","observed_at":"2026-07-25T20:18:53.5041783+00:00","owning_process_id":55112,"metadata_path":"E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\completion\\run-metadata.json"}
+{"event":"TCP_SAMPLE","observed_at":"2026-07-25T20:19:41.0204344+00:00","state":"Established","remote_address":"14.103.2.83","remote_port":443,"owning_process_id":55112}
+{"event":"EVIDENCE_COMMITTED","observed_at":"2026-07-25T20:19:41.1120243+00:00","evidence_path":"E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\egress-evidence.jsonl","owning_process_id":55112}

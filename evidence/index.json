@@ -1,19 +1,19 @@
 {
   "schemaVersion": "forgeproof.evidence-index.v2",
   "baseRevision": "f97e77c94cf0c4beb25d834c6b30aa1b1c032761",
-  "branch": "codex/acceptance-finalize",
-  "generatedAt": "2026-07-25T13:50:15.337Z",
+  "branch": "codex/showcase-release",
+  "generatedAt": "2026-07-26T01:10:26.933Z",
   "truthBoundary": {
     "evoforgeObservedRevision": "f7f0259d5385dfd62cb8ddf21acbc9e5ad5a6902",
     "evoforgeCompletionRevision": null,
     "evoforgeImplementationStatus": "CANDIDATE_8_OF_12",
     "integrationMode": "OFFLINE_FIXTURE",
-    "recordedRuntimeCapability": "IMPLEMENTED_WITH_TEST_FIXTURE_ONLY",
-    "realAcceptRun": "BLOCKED",
-    "realThreeRoundRun": "BLOCKED",
-    "realAssetRedraw": "BLOCKED",
-    "realCodeRepair": "BLOCKED",
-    "realUnattendedLongRun": "BLOCKED",
+    "recordedRuntimeCapability": "LIVE_ACTUAL_RUN_VERIFIED",
+    "realAcceptRun": "run-1785010723454-a0d32d",
+    "realThreeRoundRun": "run-1785010723454-a0d32d",
+    "realAssetRedraw": "UNPROVEN",
+    "realCodeRepair": "run-1785010723454-a0d32d (3 meaningful repairs)",
+    "realUnattendedLongRun": "run-1785010723454-a0d32d (3600006ms; independent audit PASS)",
     "officialTrackEligibility": "待官方确认"
   },
   "statusDefinitions": {
@@ -136,6 +136,14 @@
       "hashMode": "UTF8_LF",
       "evidenceClass": "SOURCE_FACT",
       "evidenceType": "IMPLEMENTATION_TEST"
+    },
+    {
+      "id": "EV-LIVE-A0D32D-AUDIT",
+      "path": "evidence/live-runs/run-1785010723454-a0d32d/long-run/audit-live-run.json",
+      "sha256": "933bb2cc2bb6fb6cf96397f0091a16e2afc4e23c7c58d76813f0256e76505ffd",
+      "hashMode": "RAW_BYTES",
+      "evidenceClass": "REAL_RUN",
+      "evidenceType": "LIVE_RUN_AUDIT"
     }
   ],
   "implementationLedger": [
@@ -646,6 +654,33 @@
   },
   "integrity": {
     "algorithm": "sha256 of UTF-8 JSON after deleting integrity.indexSha256 and serializing with JSON.stringify(value, null, 2) plus LF",
-    "indexSha256": "e8e05995933a83aec6117a5b19990447e48806ae18061c96805601c946a96f99"
-  }
+    "indexSha256": "cf130bcaff0eeaec2d8713f5cb00c42920bf4db660fcf7e6aca2010ca3c930d5"
+  },
+  "liveRuns": [
+    {
+      "id": "LIVE-A0D32D",
+      "runId": "run-1785010723454-a0d32d",
+      "title": "音乐可视化现场盲测闭环",
+      "evidenceClass": "REAL_RUN",
+      "evidenceRoot": "evidence/live-runs/run-1785010723454-a0d32d",
+      "controllerState": "ACCEPT",
+      "controllerGate": "15/15 PASS",
+      "rounds": 3,
+      "meaningfulRepairs": 3,
+      "humanEventsBetweenRounds": 0,
+      "providerModel": "step-explore",
+      "providerFallback": false,
+      "longRun": {
+        "durationMs": 3600006,
+        "requiredDurationMs": 3600000,
+        "status": "PASS"
+      },
+      "independentAudit": {
+        "path": "evidence/live-runs/run-1785010723454-a0d32d/long-run/audit-live-run.json",
+        "sha256": "933bb2cc2bb6fb6cf96397f0091a16e2afc4e23c7c58d76813f0256e76505ffd",
+        "status": "PASS"
+      },
+      "deliveryStatus": "ACCEPTED"
+    }
+  ]
 }

@@ -346,6 +346,28 @@ test('audit accepts a complete hash-consistent ACTUAL run', async (t) => {
   assert.equal(JSON.parse(cli.stdout).pass, true)
 })
 
+test('audit accepts one honest checkpoint bootstrap sample before healthy observations', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'forgeproof-live-audit-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { runDir } = await createPassingRun(root)
+  const healthPath = join(runDir, 'long-run', 'log-health.jsonl')
+  const healthy = JSON.parse((await readFile(healthPath, 'utf8')).trim())
+  const bootstrap = {
+    schema_version: 'evoforge.long-run-log-health.v1',
+    sampled_at: '2026-07-26T01:00:00.000Z',
+    process_id: 5002,
+    healthy: false,
+    error_name: 'Error',
+    error_message: 'ENOENT: no such file or directory, open checkpoint.json'
+  }
+  await writeFile(healthPath, `${JSON.stringify(bootstrap)}\n${JSON.stringify(healthy)}\n`)
+  const result = await auditLiveRun(runDir)
+  assert.equal(result.pass, true)
+  const check = result.checks.find((item) => item.name === 'long_run_60_minutes')
+  assert.equal(check.details.bootstrap_samples, 1)
+  assert.equal(check.details.healthy_samples, 1)
+})
+
 test('audit fails when a committed artifact is tampered', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'forgeproof-live-audit-tamper-'))
   t.after(() => rm(root, { recursive: true, force: true }))

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "ForgeProof evidence-backed autonomous frontend delivery shell.",
   "scripts": {
-    "test": "npm run test:spec && npm run test:unit",
+    "test": "npm run test:spec && npm run test:unit && npm run test:live",
     "test:spec": "node scripts/validate-spec.mjs",
     "test:unit": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "node scripts/ci/run-e2e.mjs",
@@ -36,6 +36,7 @@
     "live:frontend": "node --env-file-if-exists=.env scripts/live-command.mjs frontend",
     "live:dev": "node --env-file-if-exists=.env scripts/live-command.mjs dev",
     "live:verify": "node --env-file-if-exists=.env scripts/live-verify.mjs",
+    "test:live": "node --env-file-if-exists=.env scripts/live-verify.mjs --static",
     "live:convert": "node --env-file-if-exists=.env --import tsx scripts/convert-live-run.ts"
   },
   "engines": {

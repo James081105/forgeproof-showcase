@@ -1,0 +1,36 @@
+{
+  "schema_version": "music-post-repair-verification/v1",
+  "artifact_type": "PostRepairVerificationReport",
+  "phase": "REGRESSION",
+  "run_id": "run-1785010723454-a0d32d",
+  "round": 1,
+  "candidate": {
+    "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\candidates\\round-1.html",
+    "sha256": "32d90a6a6e0ebf9b8482c0eefce4e39f64b028789e3b292b3a3390c83ef53b32",
+    "evaluator_copy_ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-1\\regression\\candidate.html"
+  },
+  "evaluator_report": {
+    "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-1\\regression\\verification-report.json",
+    "sha256": "ed5f88b71354c6dbc0aaaaf0edf387a3ff09210d7c97f2b78b15d10bbc96405f"
+  },
+  "screenshots": {
+    "desktop": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-1\\regression\\desktop.png",
+      "sha256": "7006017667cb667715858f7ca17f475f120f3cb9baf22604f7c1970bcdd3e619"
+    },
+    "mobile": {
+      "ref": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\evaluations\\round-1\\regression\\mobile.png",
+      "sha256": "751b234a1750eb8eb48e3d7cde57cf9714a3bed987503b4c89b93bd22151a28c"
+    }
+  },
+  "multimodal_report": {
+    "sha256": "e5b2e7da6dc6d8c110aa9045b9e3900f1ab2cb31d95f98723a7cfdc3545e72e0",
+    "provider_call_id": "3301fb2a-e38a-4529-8565-c89d645975a4",
+    "verifier_session_id": "verify-76db49a9-a3e7-4236-8baf-f2c7edc6f109",
+    "verifier_process_id": 39140
+  },
+  "programmatic_decision": "FAIL",
+  "multimodal_decision": "PASS",
+  "decision": "FAIL",
+  "sha256": "b8af371265035ab34f2e63d9e5215956ebab52b82835f2bd46044e9056416566"
+}

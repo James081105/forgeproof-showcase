@@ -1,0 +1,1 @@
+{"run_id":"run-1785010723454-a0d32d","evidence_mode":"ACTUAL","builder":{"sessionId":"builder-f97a005f-c05a-40ae-8093-c3b561f0cc4b","processId":55112},"verifier":{"sessionId":"verify-76db49a9-a3e7-4236-8baf-f2c7edc6f109","processId":39140},"started_at":"2026-07-25T20:18:53.299Z","event_log_ref":"events.jsonl","commitment_ref":"events.commitment.json"}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "evoforge.phase-b-launch-status.v1",
+  "attempt_id": "attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0",
+  "status": "COMPLETED",
+  "started_at": "2026-07-25T20:42:48.175Z",
+  "ended_at": "2026-07-25T21:18:55.983Z",
+  "process_id": 34632,
+  "output_dir": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d",
+  "resume": true,
+  "signal": null,
+  "report_path": "E:\\documents\\ForgeProof 2\\artifacts\\live-runs\\run-1785010723454-a0d32d\\launch-attempts\\attempt-2026-07-25T20-42-48-160Z-ac091056-9110-4e84-8cc5-95e298c6c3e0\\launch-report.json",
+  "report_sha256": "9e31e73249641c1cac5057e062d8d0d7d1ebc0c0739444df4fc3d2969a50624a"
+}
